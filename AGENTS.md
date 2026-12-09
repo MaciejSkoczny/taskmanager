@@ -7,17 +7,55 @@ Guidance for AI coding agents working in this repository.
 - **Name:** taskmanager
 - **Description:** A simple Task Management CRUD application. Users can create, view
   and delete tasks (no update/edit functionality in the initial scope).
-- **Task data:** each task has a `title`, `start date`, `description` and `status`
-  (example statuses: "To Do", "In Progress"; final set not decided).
-- **Specs:** behaviour is specified in Gherkin under `specs/`. The initial spec is
-  `specs/start/taskadmin.feature` (create, view list, view details, delete).
-- **Status:** Specification stage, no code yet. Stack, build and test commands are not
-  decided. Update this file once they are.
+- **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
+  `specs/start/spec.md` (technical spec). Read both before changing code; keep them in
+  sync with the implementation.
+- **Status:** Specification stage, no code yet.
+
+## Tech stack
+
+- Static web app: HTML5, CSS3, Vanilla JavaScript. No framework, no build step, no
+  dependencies, no CDNs, no network requests.
+- Persistence: browser `localStorage` only (no backend).
+- No automated tests (explicitly out of scope).
+- Run: open `index.html` or serve the folder with any static server
+  (e.g. `python3 -m http.server`).
+
+## Planned layout
+
+```
+index.html
+css/styles.css
+js/storage.js   # localStorage load/save
+js/tasks.js     # validate, create, list, get, remove
+js/app.js       # DOM wiring and rendering
+```
+
+Plain classic scripts loaded with `defer` in this order (no ES modules, so it works
+from `file://`); namespaces exposed on `window`.
+
+## Data model
+
+- Task: `{ id, title, startDate, description, status }`
+- `id`: `crypto.randomUUID()` (fallback to timestamp + random)
+- `title`: required, trimmed, max 100. `startDate`: required, `YYYY-MM-DD`.
+  `description`: optional, max 500.
+- `status`: one of `"To Do"` (default), `"In Progress"`, `"Done"`.
+- Storage key `taskadmin.tasks`: JSON array. Invalid/missing data is treated as empty.
+- List sorted by `startDate` ascending.
+
+## Technical rules
+
+- Scope is create, view, delete only. Do not add edit/update.
+- Render with `createElement`/`textContent`; never `innerHTML` with user data (XSS).
+- Delete confirmation is inline in the page, not `window.confirm`.
+- Wrap `localStorage` writes in try/catch and show an error on failure.
+- Accessible, responsive UI (two columns at >= 768px); labelled inputs, `aria-live`
+  for messages, real `<button>` elements.
 
 ## Repository
 
 - Default branch: `main`
-- Owner: Maciej Skoczny <maciej.skoczny@gmail.com>
 - Git identity is configured globally; do not override it per repo.
 - No remote is configured yet.
 
@@ -25,8 +63,4 @@ Guidance for AI coding agents working in this repository.
 
 - Commit only when asked. Do not commit secrets (`.env`, credentials files).
 - Keep changes small and focused; do not add dependencies or tooling without a reason.
-- When a stack is chosen, record here:
-  - Install / build / run commands
-  - Test and lint commands
-  - Directory layout
-  - Code style rules not enforced by tooling
+- Update the "Status" and "Planned layout" sections when code is added.
