@@ -10,7 +10,7 @@ Guidance for AI coding agents working in this repository.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
   `specs/start/spec.md` (technical spec). Read both before changing code; keep them in
   sync with the implementation.
-- **Status:** Specification stage, no code yet.
+- **Status:** Implemented per spec (untested in a browser).
 
 ## Tech stack
 
@@ -21,7 +21,7 @@ Guidance for AI coding agents working in this repository.
 - Run: open `index.html` or serve the folder with any static server
   (e.g. `python3 -m http.server`).
 
-## Planned layout
+## Layout
 
 ```
 index.html
@@ -63,4 +63,4 @@ from `file://`); namespaces exposed on `window`.
 
 - Commit only when asked. Do not commit secrets (`.env`, credentials files).
 - Keep changes small and focused; do not add dependencies or tooling without a reason.
-- Update the "Status" and "Planned layout" sections when code is added.
+- Keep the "Status" and "Layout" sections current as the code changes.

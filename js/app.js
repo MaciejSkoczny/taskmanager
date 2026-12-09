@@ -1,0 +1,178 @@
+(function () {
+  'use strict';
+
+  var selectedId = null;
+  var confirmingId = null;
+
+  var form, listEl, emptyEl, detailsEl, statusSelect, formError;
+  var FIELDS = ['title', 'startDate', 'description', 'status'];
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function badge(status) {
+    var cls = status.toLowerCase().replace(/\s+/g, '-');
+    return el('span', 'badge ' + cls, status);
+  }
+
+  function renderList() {
+    var tasks = window.Tasks.list();
+    listEl.textContent = '';
+    emptyEl.hidden = tasks.length > 0;
+
+    tasks.forEach(function (task) {
+      var li = el('li', 'task-row' + (task.id === selectedId ? ' selected' : ''));
+      li.addEventListener('click', function () { select(task.id); });
+
+      var main = el('div', 'task-main');
+      var titleBtn = el('button', 'btn small', task.title);
+      titleBtn.type = 'button';
+      titleBtn.className = 'task-title linkish';
+      titleBtn.style.cssText = 'background:none;border:0;padding:0;font:inherit;font-weight:600;text-align:left;cursor:pointer;color:inherit;';
+      titleBtn.addEventListener('click', function (e) { e.stopPropagation(); select(task.id); });
+      main.appendChild(titleBtn);
+      main.appendChild(el('div', 'task-date', task.startDate));
+      li.appendChild(main);
+      li.appendChild(badge(task.status));
+
+      var actions = el('div', 'task-actions');
+      actions.addEventListener('click', function (e) { e.stopPropagation(); });
+      if (confirmingId === task.id) {
+        var yes = el('button', 'btn danger small', 'Confirm');
+        yes.type = 'button';
+        yes.setAttribute('aria-label', 'Confirm delete ' + task.title);
+        yes.addEventListener('click', function () { doDelete(task.id); });
+        var no = el('button', 'btn small', 'Cancel');
+        no.type = 'button';
+        no.addEventListener('click', function () { confirmingId = null; renderList(); });
+        actions.appendChild(yes);
+        actions.appendChild(no);
+      } else {
+        var del = el('button', 'btn small', 'Delete');
+        del.type = 'button';
+        del.setAttribute('aria-label', 'Delete ' + task.title);
+        del.addEventListener('click', function () { confirmingId = task.id; renderList(); });
+        actions.appendChild(del);
+      }
+      li.appendChild(actions);
+      listEl.appendChild(li);
+    });
+  }
+
+  function renderDetails() {
+    detailsEl.textContent = '';
+    var task = selectedId ? window.Tasks.get(selectedId) : null;
+    if (!task) {
+      selectedId = null;
+      detailsEl.appendChild(el('p', 'muted', 'Select a task to see its details'));
+      return;
+    }
+    var dl = el('dl', 'details');
+    function row(label, valueNode) {
+      dl.appendChild(el('dt', null, label));
+      var dd = el('dd');
+      dd.appendChild(valueNode);
+      dl.appendChild(dd);
+    }
+    row('Title', document.createTextNode(task.title));
+    row('Start date', document.createTextNode(task.startDate));
+    row('Description', document.createTextNode(task.description || 'No description'));
+    row('Status', badge(task.status));
+    detailsEl.appendChild(dl);
+  }
+
+  function render() {
+    renderList();
+    renderDetails();
+  }
+
+  function select(id) {
+    selectedId = id;
+    render();
+  }
+
+  function doDelete(id) {
+    try {
+      window.Tasks.remove(id);
+    } catch (e) {
+      alertError(e.message);
+    }
+    confirmingId = null;
+    if (selectedId === id) selectedId = null;
+    render();
+  }
+
+  function alertError(message) {
+    formError.textContent = message;
+  }
+
+  function showErrors(errors) {
+    FIELDS.forEach(function (name) {
+      var input = form.elements[name];
+      var msg = document.getElementById(name + '-error');
+      msg.textContent = errors[name] || '';
+      if (errors[name]) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    formError.textContent = '';
+    var input = {
+      title: form.elements.title.value,
+      startDate: form.elements.startDate.value,
+      description: form.elements.description.value,
+      status: form.elements.status.value
+    };
+    try {
+      var task = window.Tasks.create(input);
+      showErrors({});
+      form.reset();
+      statusSelect.value = window.Tasks.DEFAULT_STATUS;
+      selectedId = task.id;
+      render();
+    } catch (err) {
+      if (err.validation) {
+        showErrors(err.validation);
+        var first = FIELDS.filter(function (n) { return err.validation[n]; })[0];
+        if (first) form.elements[first].focus();
+      } else {
+        alertError(err.message);
+      }
+    }
+  }
+
+  function init() {
+    form = document.getElementById('task-form');
+    listEl = document.getElementById('task-list');
+    emptyEl = document.getElementById('empty-list');
+    detailsEl = document.getElementById('task-details');
+    statusSelect = document.getElementById('status');
+    formError = document.getElementById('form-error');
+
+    window.Tasks.STATUSES.forEach(function (s) {
+      var opt = el('option', null, s);
+      opt.value = s;
+      statusSelect.appendChild(opt);
+    });
+    statusSelect.value = window.Tasks.DEFAULT_STATUS;
+
+    form.addEventListener('submit', onSubmit);
+    form.addEventListener('input', function (e) {
+      var name = e.target.name;
+      if (!name) return;
+      var msg = document.getElementById(name + '-error');
+      if (msg) msg.textContent = '';
+      e.target.removeAttribute('aria-invalid');
+    });
+
+    render();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

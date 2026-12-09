@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Admin</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Task Admin</h1>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="create-heading">
+      <h2 id="create-heading">Create task</h2>
+      <form id="task-form" novalidate>
+        <div class="field">
+          <label for="title">Title</label>
+          <input id="title" name="title" type="text" maxlength="100" required aria-describedby="title-error">
+          <p class="error" id="title-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="startDate">Start date</label>
+          <input id="startDate" name="startDate" type="date" required aria-describedby="startDate-error">
+          <p class="error" id="startDate-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="4" maxlength="500" aria-describedby="description-error"></textarea>
+          <p class="error" id="description-error" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="status">Status</label>
+          <select id="status" name="status" aria-describedby="status-error"></select>
+          <p class="error" id="status-error" aria-live="polite"></p>
+        </div>
+        <p class="error" id="form-error" aria-live="polite"></p>
+        <button type="submit" class="btn primary">Add task</button>
+      </form>
+    </section>
+
+    <div class="column">
+      <section class="panel" aria-labelledby="list-heading">
+        <h2 id="list-heading">Tasks</h2>
+        <ul id="task-list" class="task-list"></ul>
+        <p id="empty-list" class="muted">No tasks yet</p>
+      </section>
+
+      <section class="panel" aria-labelledby="details-heading">
+        <h2 id="details-heading">Task details</h2>
+        <div id="task-details" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/tasks.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

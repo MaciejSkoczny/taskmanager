@@ -1,0 +1,98 @@
+(function () {
+  'use strict';
+
+  var STATUSES = ['To Do', 'In Progress', 'Done'];
+  var DEFAULT_STATUS = 'To Do';
+  var TITLE_MAX = 100;
+  var DESC_MAX = 500;
+
+  function newId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  function isRealDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var p = value.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return d.getUTCFullYear() === p[0] && d.getUTCMonth() === p[1] - 1 && d.getUTCDate() === p[2];
+  }
+
+  function clean(input) {
+    input = input || {};
+    return {
+      title: String(input.title == null ? '' : input.title).trim(),
+      startDate: String(input.startDate == null ? '' : input.startDate).trim(),
+      description: String(input.description == null ? '' : input.description).trim(),
+      status: String(input.status == null ? DEFAULT_STATUS : input.status)
+    };
+  }
+
+  function validate(input) {
+    var v = clean(input);
+    var errors = {};
+    if (!v.title) errors.title = 'Title is required';
+    else if (v.title.length > TITLE_MAX) errors.title = 'Title must be at most ' + TITLE_MAX + ' characters';
+    if (!v.startDate) errors.startDate = 'Start date is required';
+    else if (!isRealDate(v.startDate)) errors.startDate = 'Start date must be a valid date';
+    if (STATUSES.indexOf(v.status) === -1) errors.status = 'Status is not valid';
+    if (v.description.length > DESC_MAX) errors.description = 'Description must be at most ' + DESC_MAX + ' characters';
+    return { valid: Object.keys(errors).length === 0, errors: errors };
+  }
+
+  function create(input) {
+    var result = validate(input);
+    if (!result.valid) {
+      var err = new Error('Validation failed');
+      err.validation = result.errors;
+      throw err;
+    }
+    var v = clean(input);
+    var task = {
+      id: newId(),
+      title: v.title,
+      startDate: v.startDate,
+      description: v.description,
+      status: v.status
+    };
+    var tasks = window.Storage_.load();
+    tasks.push(task);
+    window.Storage_.save(tasks);
+    return task;
+  }
+
+  function list() {
+    return window.Storage_.load()
+      .map(function (t, i) { return { t: t, i: i }; })
+      .sort(function (a, b) {
+        if (a.t.startDate < b.t.startDate) return -1;
+        if (a.t.startDate > b.t.startDate) return 1;
+        return a.i - b.i;
+      })
+      .map(function (x) { return x.t; });
+  }
+
+  function get(id) {
+    return window.Storage_.load().filter(function (t) { return t.id === id; })[0];
+  }
+
+  function remove(id) {
+    var tasks = window.Storage_.load();
+    var rest = tasks.filter(function (t) { return t.id !== id; });
+    if (rest.length === tasks.length) return false;
+    window.Storage_.save(rest);
+    return true;
+  }
+
+  window.Tasks = {
+    STATUSES: STATUSES,
+    DEFAULT_STATUS: DEFAULT_STATUS,
+    validate: validate,
+    create: create,
+    list: list,
+    get: get,
+    remove: remove
+  };
+})();
