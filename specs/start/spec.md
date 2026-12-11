@@ -4,7 +4,7 @@ Source behaviour: `specs/start/taskadmin.feature`
 
 ## 1. Scope
 
-A single-page static web app to **create, view and delete** tasks. No update/edit. No backend, no build step, no frameworks, no automated tests.
+A single-page static web app to **create, view, update and delete** tasks. No backend, no build step, no frameworks, no automated tests.
 
 - Stack: HTML5, CSS3, Vanilla JavaScript (ES modules not required; a single classic script is fine).
 - Persistence: browser `localStorage`.
@@ -19,7 +19,7 @@ taskmanager/
 │   └── styles.css
 └── js/
     ├── storage.js   # localStorage access
-    ├── tasks.js     # task logic (create, list, get, delete, validation)
+    ├── tasks.js     # task logic (create, update, list, get, delete, validation)
     └── app.js       # DOM wiring and rendering
 ```
 
@@ -61,13 +61,14 @@ Default status for a new task: `"To Do"`.
   - status: must be in `STATUSES`.
   - description: max 500.
 - `create(input): Task` – validates, builds a task with new `id`, appends and saves. Throws a validation error object if invalid.
+- `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `description` and `status` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
 - `list(): Task[]` – returns all tasks, sorted by `startDate` ascending, ties by creation order.
 - `get(id): Task | undefined`
 - `remove(id): boolean` – deletes and saves; returns whether a task was removed.
 
 ### app.js
 - On `DOMContentLoaded`: render list, bind form and list events.
-- Holds UI state only (`selectedId`); data always read from `Tasks`.
+- Holds UI state only (`selectedId`, `editingId`); data always read from `Tasks`.
 
 ## 5. UI
 
@@ -81,12 +82,22 @@ Main:
 ```
 
 ### Create task form
-Fields: Title (text, `maxlength=100`, required), Start date (date, required), Description (textarea, `maxlength=500`), Status (select, default "To Do"). Submit button "Add task".
+Fields: Title (text, `maxlength=100`, required), Start date (date, required), Description (textarea, `maxlength=500`), Status (select, default "To Do"). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.
 - On success: form resets, list re-renders, new task is shown as selected in details.
 
+### Edit task
+The create form is reused in edit mode (no separate page or dialog).
+- Each list row has an "Edit" button next to "Delete".
+- Clicking "Edit" sets `editingId`, fills the form with the task's current values, changes the submit button to "Save changes" and shows a "Cancel" button; focus moves to the Title field. The form heading changes to "Edit task".
+- Submit → `Tasks.update(editingId, input)`. On validation failure nothing is saved, inline errors are shown (e.g. "Title is required") and the form stays in edit mode with the entered values.
+- On success: edit mode is left, form resets to create mode, list re-renders (re-sorted by `startDate`), the updated task is selected and details are refreshed.
+- "Cancel" leaves edit mode and resets the form without saving.
+- If the task being edited is deleted, edit mode is left and the form is reset.
+- Storage write failures show the same error message as on create.
+
 ### Task list
-- One row per task: title, start date, status badge, "Delete" button. Clicking the row (not the button) selects it.
+- One row per task: title, start date, status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
 - Empty state text: "No tasks yet".
 - Delete: inline confirmation (button turns into "Confirm / Cancel") — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared.
 
@@ -105,6 +116,9 @@ Shows title, start date, description (or "No description"), status of the select
 | Create a task without a title | `Tasks.validate` fails → not saved, error "Title is required" shown under title field |
 | View the list of tasks | `Tasks.list` rendered in the list region on load and after each change |
 | View the details of a task | Row click → details panel populated from `Tasks.get` |
+| Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, storage updated |
+| Update a task with an empty title | `Tasks.validate` fails → not saved, error "Title is required", task keeps original data |
+| Cancel updating a task | Cancel → edit mode left, task unchanged |
 | Delete a task | Delete + confirm → `Tasks.remove` → row disappears, storage updated |
 
 ## 7. Non-functional
@@ -117,4 +131,4 @@ Shows title, start date, description (or "No description"), status of the select
 
 ## 8. Out of scope
 
-Editing tasks, status changes after creation, search/filter, multi-user or sync, import/export, automated tests.
+Search/filter, multi-user or sync, import/export, automated tests.
