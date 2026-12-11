@@ -26,8 +26,11 @@ Guidance for AI coding agents working in this repository.
 - Test: `npm install`, `npx playwright install chromium`, then `npm run test:e2e`
   (`bddgen` generates specs into `tests/e2e/.features-gen/`, git-ignored; Playwright starts
   its own static server on port 4173).
-- CI: `.github/workflows/e2e.yml` runs the e2e suite on pushes to `main` and on pull requests
-  and uploads the Playwright report as an artifact.
+- CI/CD: `.github/workflows/e2e.yml` runs the e2e suite on pushes to `main` and on pull requests
+  and uploads the Playwright report as an artifact. On `main`, the `deploy` job publishes the
+  app (`index.html`, `css/`, `js/`) to GitHub Pages only after the tests pass. Pages must be
+  set to "GitHub Actions" as its source (Settings > Pages), otherwise the built-in branch
+  deploy runs in parallel and ungated.
 
 ## Layout
 
