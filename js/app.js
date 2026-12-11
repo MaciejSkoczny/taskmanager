@@ -3,7 +3,9 @@
 
   var selectedId = null;
   var confirmingId = null;
+  var editingId = null;
 
+  var submitBtn, cancelBtn, formHeading;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
   var FIELDS = ['title', 'startDate', 'description', 'status'];
 
@@ -52,6 +54,11 @@
         actions.appendChild(yes);
         actions.appendChild(no);
       } else {
+        var edit = el('button', 'btn small', 'Edit');
+        edit.type = 'button';
+        edit.setAttribute('aria-label', 'Edit ' + task.title);
+        edit.addEventListener('click', function () { startEdit(task.id); });
+        actions.appendChild(edit);
         var del = el('button', 'btn small', 'Delete');
         del.type = 'button';
         del.setAttribute('aria-label', 'Delete ' + task.title);
@@ -103,7 +110,35 @@
     }
     confirmingId = null;
     if (selectedId === id) selectedId = null;
+    if (editingId === id) resetForm();
     render();
+  }
+
+  function resetForm() {
+    editingId = null;
+    form.reset();
+    statusSelect.value = window.Tasks.DEFAULT_STATUS;
+    showErrors({});
+    formError.textContent = '';
+    submitBtn.textContent = 'Add task';
+    cancelBtn.hidden = true;
+    formHeading.textContent = 'Create task';
+  }
+
+  function startEdit(id) {
+    var task = window.Tasks.get(id);
+    if (!task) return;
+    showErrors({});
+    formError.textContent = '';
+    editingId = id;
+    form.elements.title.value = task.title;
+    form.elements.startDate.value = task.startDate;
+    form.elements.description.value = task.description;
+    form.elements.status.value = task.status;
+    submitBtn.textContent = 'Save changes';
+    cancelBtn.hidden = false;
+    formHeading.textContent = 'Edit task';
+    form.elements.title.focus();
   }
 
   function alertError(message) {
@@ -130,10 +165,8 @@
       status: form.elements.status.value
     };
     try {
-      var task = window.Tasks.create(input);
-      showErrors({});
-      form.reset();
-      statusSelect.value = window.Tasks.DEFAULT_STATUS;
+      var task = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
+      resetForm();
       selectedId = task.id;
       render();
     } catch (err) {
@@ -154,6 +187,10 @@
     detailsEl = document.getElementById('task-details');
     statusSelect = document.getElementById('status');
     formError = document.getElementById('form-error');
+    submitBtn = document.getElementById('submit-btn');
+    cancelBtn = document.getElementById('cancel-edit');
+    formHeading = document.getElementById('create-heading');
+    cancelBtn.addEventListener('click', resetForm);
 
     window.Tasks.STATUSES.forEach(function (s) {
       var opt = el('option', null, s);

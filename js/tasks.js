@@ -63,6 +63,25 @@
     return task;
   }
 
+  function update(id, input) {
+    var result = validate(input);
+    if (!result.valid) {
+      var err = new Error('Validation failed');
+      err.validation = result.errors;
+      throw err;
+    }
+    var v = clean(input);
+    var tasks = window.Storage_.load();
+    var task = tasks.filter(function (t) { return t.id === id; })[0];
+    if (!task) throw new Error('Task not found');
+    task.title = v.title;
+    task.startDate = v.startDate;
+    task.description = v.description;
+    task.status = v.status;
+    window.Storage_.save(tasks);
+    return task;
+  }
+
   function list() {
     return window.Storage_.load()
       .map(function (t, i) { return { t: t, i: i }; })
@@ -91,6 +110,7 @@
     DEFAULT_STATUS: DEFAULT_STATUS,
     validate: validate,
     create: create,
+    update: update,
     list: list,
     get: get,
     remove: remove
