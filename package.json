@@ -1,0 +1,23 @@
+{
+  "name": "taskmanager",
+  "version": "1.0.0",
+  "scripts": {
+    "test:e2e": "bddgen && playwright test",
+    "test:e2e:ui": "bddgen && playwright test --ui",
+    "test:e2e:report": "playwright show-report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MaciejSkoczny/taskmanager.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/MaciejSkoczny/taskmanager/issues"
+  },
+  "homepage": "https://github.com/MaciejSkoczny/taskmanager#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "playwright-bdd": "^9.2.1"
+  },
+  "private": true
+}

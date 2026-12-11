@@ -1,0 +1,184 @@
+import { expect } from '@playwright/test';
+import { test as base, createBdd } from 'playwright-bdd';
+
+const STORAGE_KEY = 'taskadmin.tasks';
+
+export const test = base;
+
+const { Given, When, Then } = createBdd(test);
+
+function rowOf(page, title) {
+  return page.locator('#task-list .task-row', {
+    has: page.getByRole('button', { name: title, exact: true }),
+  });
+}
+
+async function seed(page, tasks) {
+  const data = tasks.map((t, i) => ({
+    id: `seed-${i}`,
+    title: t.title,
+    startDate: t.startDate || '2026-12-10',
+    description: t.description || '',
+    status: t.status || 'To Do',
+  }));
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, JSON.stringify(value)),
+    [STORAGE_KEY, data],
+  );
+  await page.reload();
+}
+
+async function fillForm(page, data) {
+  await page.getByLabel('Title').fill(data.title ?? '');
+  if (data['start date'] !== undefined) await page.getByLabel('Start date').fill(data['start date']);
+  if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
+  if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
+}
+
+async function submit(page) {
+  await page.locator('#task-form button[type=submit]').click();
+}
+
+async function openEdit(page, title) {
+  await rowOf(page, title).getByRole('button', { name: `Edit ${title}` }).click();
+}
+
+// ---- Background ----
+Given('I am on the task management application', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+});
+
+// ---- Given: data setup ----
+Given('the following tasks exist:', async ({ page }, table) => {
+  await seed(page, table.hashes().map((r) => ({
+    title: r.title, startDate: r['start date'], description: r.description, status: r.status,
+  })));
+});
+
+Given('a task exists with title {string}', async ({ page }, title) => {
+  await seed(page, [{ title }]);
+});
+
+Given(
+  'a task exists with title {string}, start date {string}, description {string} and status {string}',
+  async ({ page }, title, startDate, description, status) => {
+    await seed(page, [{ title, startDate, description, status }]);
+  },
+);
+
+// ---- Create ----
+When('I create a task with the following data:', async ({ page }, table) => {
+  const row = table.hashes()[0];
+  await fillForm(page, row);
+  await submit(page);
+});
+
+When('I create a task with an empty title', async ({ page }) => {
+  await fillForm(page, { title: '', 'start date': '2026-12-10' });
+  await submit(page);
+});
+
+// ---- View ----
+When('I open the task list', async ({ page }) => {
+  await expect(page.locator('#task-list')).toBeVisible();
+});
+
+When('I open the task {string}', async ({ page }, title) => {
+  await rowOf(page, title).getByRole('button', { name: title, exact: true }).click();
+});
+
+// ---- Update ----
+When('I edit the task {string} and change it to:', async ({ page }, title, table) => {
+  const row = table.hashes()[0];
+  await openEdit(page, title);
+  await fillForm(page, row);
+  await submit(page);
+});
+
+When('I edit the task {string} and clear the title', async ({ page }, title) => {
+  await openEdit(page, title);
+  await page.getByLabel('Title').fill('');
+  await submit(page);
+});
+
+When(
+  'I edit the task {string}, change the title to {string} and cancel',
+  async ({ page }, title, newTitle) => {
+    await openEdit(page, title);
+    await page.getByLabel('Title').fill(newTitle);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  },
+);
+
+// ---- Delete ----
+When('I delete the task {string}', async ({ page }, title) => {
+  await rowOf(page, title).getByRole('button', { name: `Delete ${title}` }).click();
+  await rowOf(page, title).getByRole('button', { name: `Confirm delete ${title}` }).click();
+});
+
+// ---- Then ----
+Then('the task {string} is saved', async ({ page }, title) => {
+  await expect(rowOf(page, title)).toBeVisible();
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  expect(stored.map((t) => t.title)).toContain(title);
+});
+
+Then('the task has start date {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details')).toContainText(value);
+});
+
+Then('the task has description {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details')).toContainText(value);
+});
+
+Then('the task has status {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details .badge')).toHaveText(value);
+});
+
+Then('the task is not saved', async ({ page }) => {
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  expect(stored).toHaveLength(0);
+});
+
+Then('the changes are not saved', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  expect(stored.map((t) => t.title)).not.toContain('');
+});
+
+Then('I see the error {string}', async ({ page }, message) => {
+  await expect(page.locator('#title-error')).toHaveText(message);
+});
+
+Then('I see the tasks {string} and {string}', async ({ page }, a, b) => {
+  await expect(rowOf(page, a)).toBeVisible();
+  await expect(rowOf(page, b)).toBeVisible();
+});
+
+Then('I see the title {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(0)).toHaveText(value);
+});
+
+Then('I see the start date {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(1)).toHaveText(value);
+});
+
+Then('I see the description {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(2)).toHaveText(value);
+});
+
+Then('I see the status {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(3)).toHaveText(value);
+});
+
+Then('the task {string} no longer appears in the task list', async ({ page }, title) => {
+  await expect(rowOf(page, title)).toHaveCount(0);
+});
+
+Then('the task {string} keeps its original data', async ({ page }, title) => {
+  await expect(rowOf(page, title)).toBeVisible();
+  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  expect(stored.find((t) => t.title === title)).toBeTruthy();
+});

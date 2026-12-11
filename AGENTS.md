@@ -5,21 +5,27 @@ Guidance for AI coding agents working in this repository.
 ## Project
 
 - **Name:** taskmanager
-- **Description:** A simple Task Management CRUD application. Users can create, view
-  and delete tasks (no update/edit functionality in the initial scope).
+- **Description:** A simple Task Management CRUD application. Users can create, view,
+  update and delete tasks.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
   `specs/start/spec.md` (technical spec). Read both before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (untested in a browser).
+- **Status:** Implemented per spec (create, view, update, delete). Covered by Playwright BDD
+  e2e tests in a real browser (Chromium).
 
 ## Tech stack
 
 - Static web app: HTML5, CSS3, Vanilla JavaScript. No framework, no build step, no
   dependencies, no CDNs, no network requests.
 - Persistence: browser `localStorage` only (no backend).
-- No automated tests (explicitly out of scope).
+- E2E tests: Playwright + `playwright-bdd`, dev dependencies only (the app itself has no
+  runtime dependencies). The Gherkin file `specs/start/taskadmin.feature` is the executable
+  test source; step definitions live in `tests/e2e/steps.js`.
 - Run: open `index.html` or serve the folder with any static server
   (e.g. `python3 -m http.server`).
+- Test: `npm install`, `npx playwright install chromium`, then `npm run test:e2e`
+  (`bddgen` generates specs into `tests/e2e/.features-gen/`, git-ignored; Playwright starts
+  its own static server on port 4173).
 
 ## Layout
 
@@ -27,8 +33,11 @@ Guidance for AI coding agents working in this repository.
 index.html
 css/styles.css
 js/storage.js   # localStorage load/save
-js/tasks.js     # validate, create, list, get, remove
+js/tasks.js     # validate, create, update, list, get, remove
 js/app.js       # DOM wiring and rendering
+tests/e2e/steps.js    # Playwright BDD step definitions for the .feature file
+playwright.config.js  # Playwright + playwright-bdd config
+package.json          # dev dependencies and test scripts only
 ```
 
 Plain classic scripts loaded with `defer` in this order (no ES modules, so it works
@@ -46,7 +55,9 @@ from `file://`); namespaces exposed on `window`.
 
 ## Technical rules
 
-- Scope is create, view, delete only. Do not add edit/update.
+- Scope is create, view, update, delete. Update reuses the create form in edit mode.
+- When changing behaviour, update the `.feature` file and `tests/e2e/steps.js` together; all
+  scenarios must pass.
 - Render with `createElement`/`textContent`; never `innerHTML` with user data (XSS).
 - Delete confirmation is inline in the page, not `window.confirm`.
 - Wrap `localStorage` writes in try/catch and show an error on failure.
