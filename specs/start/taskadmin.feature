@@ -1,6 +1,6 @@
 Feature: Task administration
   As a user
-  I want to create, view and delete tasks
+  I want to create, view, update and delete tasks
   So that I can keep track of my work
 
   Background:
@@ -35,6 +35,29 @@ Feature: Task administration
     And I see the start date "2026-12-10"
     And I see the description "Draft the feature"
     And I see the status "In Progress"
+
+  Scenario: Update a task
+    Given a task exists with title "Write spec", start date "2026-12-10", description "Draft the feature" and status "To Do"
+    When I edit the task "Write spec" and change it to:
+      | title             | start date | description         | status      |
+      | Write final spec  | 2026-12-12 | Finalize the spec   | In Progress |
+    Then the task "Write final spec" is saved
+    And the task has start date "2026-12-12"
+    And the task has description "Finalize the spec"
+    And the task has status "In Progress"
+    And the task "Write spec" no longer appears in the task list
+
+  Scenario: Update a task with an empty title
+    Given a task exists with title "Write spec"
+    When I edit the task "Write spec" and clear the title
+    Then the changes are not saved
+    And I see the error "Title is required"
+    And the task "Write spec" keeps its original data
+
+  Scenario: Cancel updating a task
+    Given a task exists with title "Write spec"
+    When I edit the task "Write spec", change the title to "Other" and cancel
+    Then the task "Write spec" keeps its original data
 
   Scenario: Delete a task
     Given a task exists with title "Write spec"
