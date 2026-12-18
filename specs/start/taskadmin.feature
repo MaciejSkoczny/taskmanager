@@ -84,7 +84,18 @@ Feature: Task administration
     When I edit the task "Write spec", change the title to "Other" and cancel
     Then the task "Write spec" keeps its original data
 
+  Scenario: Confirm before deleting a task
+    Given a task exists with title "Write spec"
+    When I click delete on the task "Write spec"
+    Then I see the delete confirmation for the task "Write spec"
+    And the task "Write spec" still appears in the task list
+
   Scenario: Delete a task
     Given a task exists with title "Write spec"
-    When I delete the task "Write spec"
+    When I delete the task "Write spec" and confirm
     Then the task "Write spec" no longer appears in the task list
+
+  Scenario: Cancel deleting a task
+    Given a task exists with title "Write spec"
+    When I delete the task "Write spec" and cancel
+    Then the task "Write spec" still appears in the task list
