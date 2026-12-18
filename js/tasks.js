@@ -36,7 +36,7 @@
   function validate(input) {
     var v = clean(input);
     var errors = {};
-    if (!v.title) errors.title = 'Title is required';
+    if (!v.title) errors.title = 'Title is mandatory';
     else if (v.title.length > TITLE_MAX) errors.title = 'Title must be at most ' + TITLE_MAX + ' characters';
     if (!v.startDate) errors.startDate = 'Start date is required';
     else if (!isRealDate(v.startDate)) errors.startDate = 'Start date must be a valid date';
