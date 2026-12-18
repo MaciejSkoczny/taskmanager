@@ -111,6 +111,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="
   font-weight: 600;
   border: 1px solid transparent;
 }
+.badge.points { background: #e0e7ff; color: #3730a3; }
 .badge.todo { background: #e4e7eb; color: #1f2933; }
 .badge.in-progress { background: #fef3c7; color: #78350f; }
 .badge.done { background: #d1fae5; color: #065f46; }

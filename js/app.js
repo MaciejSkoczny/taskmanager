@@ -46,6 +46,11 @@
       main.appendChild(el('div', 'task-date', task.startDate));
       if (task.dueDate) main.appendChild(el('div', 'task-date', 'Due ' + task.dueDate));
       li.appendChild(main);
+      if (task.storyPoints != null) {
+        var pts = el('span', 'badge points', task.storyPoints + ' pts');
+        pts.setAttribute('aria-label', task.storyPoints + ' story points');
+        li.appendChild(pts);
+      }
       li.appendChild(badge(task.status));
 
       var actions = el('div', 'task-actions');

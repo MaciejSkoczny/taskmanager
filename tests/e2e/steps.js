@@ -35,7 +35,7 @@ async function fillForm(page, data) {
   if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
   if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
-  if (data['story points'] !== undefined) await page.getByLabel('Story points').selectOption(data['story points']);
+  if (data['story points'] !== undefined) await page.getByLabel('Story points', { exact: true }).selectOption(data['story points']);
 }
 
 async function submit(page) {
@@ -61,7 +61,7 @@ Given('today is {string}', async ({ page }, date) => {
 // ---- Given: data setup ----
 Given('the following tasks exist:', async ({ page }, table) => {
   await seed(page, table.hashes().map((r) => ({
-    title: r.title, startDate: r['start date'], description: r.description, status: r.status,
+    title: r.title, startDate: r['start date'], description: r.description, status: r.status, storyPoints: r['story points'],
   })));
 });
 
@@ -238,6 +238,11 @@ Then('I see the delete confirmation for the task {string}', async ({ page }, tit
 
 Then('the task {string} still appears in the task list', async ({ page }, title) => {
   await expect(rowOf(page, title)).toBeVisible();
+});
+
+Then('the task {string} shows story points {string} in the list', async ({ page }, title, value) => {
+  await expect(rowOf(page, title).locator('.badge.points')).toHaveText(`${value} pts`);
+  await expect(rowOf(page, title).getByLabel(`${value} story points`)).toBeVisible();
 });
 
 Then('the task {string} no longer appears in the task list', async ({ page }, title) => {
