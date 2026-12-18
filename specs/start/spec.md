@@ -32,6 +32,7 @@ Task = {
   id: string,          // crypto.randomUUID(), fallback Date.now().toString(36) + random
   title: string,       // required, trimmed, 1-100 chars
   startDate: string,   // "YYYY-MM-DD" (value of <input type="date">), required
+  dueDate: string,     // "YYYY-MM-DD", optional ("" when not set), must not be before startDate
   description: string, // optional, trimmed, max 500 chars
   status: string       // one of STATUSES
 }
@@ -44,7 +45,7 @@ Default status for a new task: `"To Do"`.
 ### localStorage
 
 - Key: `taskadmin.tasks`
-- Value: JSON array of `Task`, in creation order.
+- Value: JSON array of `Task`, in creation order. Tasks stored before `dueDate` existed have no such property and are treated as having no due date.
 - Missing key, invalid JSON or non-array value is treated as an empty list (and not overwritten until the next write).
 - All reads/writes go through `storage.js`; writes wrap `setItem` in try/catch and surface an error message if storage is unavailable or full.
 
@@ -55,13 +56,14 @@ Default status for a new task: `"To Do"`.
 - `save(tasks: Task[]): void` (throws on failure)
 
 ### tasks.js
-- `validate(input): { valid: boolean, errors: { title?: string, startDate?: string, status?: string, description?: string } }`
+- `validate(input): { valid: boolean, errors: { title?: string, startDate?: string, dueDate?: string, status?: string, description?: string } }`
   - title: required → `"Title is required"`; max 100.
   - startDate: required, must match `YYYY-MM-DD` and be a real date.
+  - dueDate: optional; if given, must match `YYYY-MM-DD` and be a real date (`"Due date must be a valid date"`) and not be before `startDate` (`"Due date must not be before the start date"`).
   - status: must be in `STATUSES`.
   - description: max 500.
 - `create(input): Task` – validates, builds a task with new `id`, appends and saves. Throws a validation error object if invalid.
-- `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `description` and `status` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
+- `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `dueDate`, `description` and `status` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
 - `list(): Task[]` – returns all tasks, sorted by `startDate` ascending, ties by creation order.
 - `get(id): Task | undefined`
 - `remove(id): boolean` – deletes and saves; returns whether a task was removed.
@@ -82,7 +84,7 @@ Main:
 ```
 
 ### Create task form
-Fields: Title (text, `maxlength=100`, required), Start date (date, required), Description (textarea, `maxlength=500`), Status (select, default "To Do"). Submit button "Add task" ("Save changes" in edit mode).
+Fields: Title (text, `maxlength=100`, required), Start date (date, required), Due date (date, optional), Description (textarea, `maxlength=500`), Status (select, default "To Do"). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.
 - On success: form resets, list re-renders, new task is shown as selected in details.
 
@@ -97,12 +99,12 @@ The create form is reused in edit mode (no separate page or dialog).
 - Storage write failures show the same error message as on create.
 
 ### Task list
-- One row per task: title, start date, status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
+- One row per task: title, start date, "Due YYYY-MM-DD" (only if set), status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
 - Empty state text: "No tasks yet".
 - Delete: inline confirmation (button turns into "Confirm / Cancel") — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared.
 
 ### Task details
-Shows title, start date, description (or "No description"), status of the selected task. Empty state: "Select a task to see its details".
+Shows title, start date, due date (or "No due date"), description (or "No description"), status of the selected task. Empty state: "Select a task to see its details".
 
 ### Rendering rules
 - Build DOM with `createElement` / `textContent`. Never use `innerHTML` with user data (prevents XSS).
@@ -113,6 +115,8 @@ Shows title, start date, description (or "No description"), status of the select
 | Feature scenario | Implementation |
 |---|---|
 | Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
+| Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
+| Create a task with a due date before the start date | `Tasks.validate` fails → not saved, error "Due date must not be before the start date" under due date field |
 | Create a task without a title | `Tasks.validate` fails → not saved, error "Title is required" shown under title field |
 | View the list of tasks | `Tasks.list` rendered in the list region on load and after each change |
 | View the details of a task | Row click → details panel populated from `Tasks.get` |
