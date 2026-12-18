@@ -8,30 +8,36 @@ Feature: Task administration
 
   Scenario: Create a task with all fields
     When I create a task with the following data:
-      | title            | start date | due date   | description                  | status      |
-      | Write spec       | 2026-12-10 | 2026-12-15 | Draft the Gherkin feature    | In Progress |
+      | title            | start date | due date   | description                  | status      | story points |
+      | Write spec       | 2026-12-10 | 2026-12-15 | Draft the Gherkin feature    | In Progress | 5            |
     Then the task "Write spec" is saved
     And the task has start date "2026-12-10"
     And the task has due date "2026-12-15"
     And the task has description "Draft the Gherkin feature"
     And the task has status "In Progress"
+    And the task has story points "5"
 
   Scenario: Create a task without a title
     When I create a task with an empty title
     Then the task is not saved
     And I see the error "Title is required"
 
+  Scenario: Create a task without story points
+    When I create a task with no story points
+    Then the task is not saved
+    And I see the warning "Story points are required"
+
   Scenario: Create a task without a due date
     When I create a task with the following data:
-      | title      | start date | due date | description | status |
-      | Write spec | 2026-12-10 |          |             | To Do  |
+      | title      | start date | due date | description | status | story points |
+      | Write spec | 2026-12-10 |          |             | To Do  | 3            |
     Then the task "Write spec" is saved
     And the task has no due date
 
   Scenario: Create a task with a due date before the start date
     When I create a task with the following data:
-      | title      | start date | due date   | description | status |
-      | Write spec | 2026-12-10 | 2026-12-09 |             | To Do  |
+      | title      | start date | due date   | description | status | story points |
+      | Write spec | 2026-12-10 | 2026-12-09 |             | To Do  | 3            |
     Then the task is not saved
     And I see the due date error "Due date must not be before the start date"
 
@@ -44,24 +50,26 @@ Feature: Task administration
     Then I see the tasks "Write spec" and "Review spec"
 
   Scenario: View the details of a task
-    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature" and status "In Progress"
+    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "In Progress" and story points "8"
     When I open the task "Write spec"
     Then I see the title "Write spec"
     And I see the start date "2026-12-10"
     And I see the due date "2026-12-15"
     And I see the description "Draft the feature"
     And I see the status "In Progress"
+    And I see the story points "8"
 
   Scenario: Update a task
-    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature" and status "To Do"
+    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "To Do" and story points "3"
     When I edit the task "Write spec" and change it to:
-      | title             | start date | due date   | description         | status      |
-      | Write final spec  | 2026-12-12 | 2026-12-20 | Finalize the spec   | In Progress |
+      | title             | start date | due date   | description         | status      | story points |
+      | Write final spec  | 2026-12-12 | 2026-12-20 | Finalize the spec   | In Progress | 13           |
     Then the task "Write final spec" is saved
     And the task has start date "2026-12-12"
     And the task has due date "2026-12-20"
     And the task has description "Finalize the spec"
     And the task has status "In Progress"
+    And the task has story points "13"
     And the task "Write spec" no longer appears in the task list
 
   Scenario: Update a task with an empty title
