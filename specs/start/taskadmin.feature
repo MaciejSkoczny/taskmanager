@@ -50,11 +50,13 @@ Feature: Task administration
 
   Scenario: View the list of tasks
     Given the following tasks exist:
-      | title        | start date | description         | status      |
-      | Write spec   | 2026-12-10 | Draft the feature   | In Progress |
-      | Review spec  | 2026-12-11 | Review with team    | To Do       |
+      | title        | start date | description         | status      | story points |
+      | Write spec   | 2026-12-10 | Draft the feature   | In Progress | 5            |
+      | Review spec  | 2026-12-11 | Review with team    | To Do       | 13           |
     When I open the task list
     Then I see the tasks "Write spec" and "Review spec"
+    And the task "Write spec" shows story points "5" in the list
+    And the task "Review spec" shows story points "13" in the list
 
   Scenario: View the details of a task
     Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "In Progress" and story points "8"
@@ -77,6 +79,7 @@ Feature: Task administration
     And the task has description "Finalize the spec"
     And the task has status "In Progress"
     And the task has story points "13"
+    And the task "Write final spec" shows story points "13" in the list
     And the task "Write spec" no longer appears in the task list
 
   Scenario: Update a task with an empty title
