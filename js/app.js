@@ -4,6 +4,8 @@
   var selectedId = null;
   var deletingId = null;
   var editingId = null;
+  var currentView = 'list';
+  var calYear, calMonth;
 
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
@@ -22,9 +24,12 @@
     return node;
   }
 
+  function statusClass(status) {
+    return status === 'To Do' ? 'todo' : status.toLowerCase().replace(/\s+/g, '-');
+  }
+
   function badge(status) {
-    var cls = status.toLowerCase().replace(/\s+/g, '-');
-    return el('span', 'badge ' + cls, status);
+    return el('span', 'badge ' + statusClass(status), status);
   }
 
   function renderList() {
@@ -94,9 +99,82 @@
     detailsEl.appendChild(dl);
   }
 
+  function renderCalendar() {
+    var heading = document.getElementById('calendar-heading');
+    var grid = document.getElementById('calendar-grid');
+    var tasks = window.Tasks.list();
+    var todayStr = today();
+    heading.textContent = window.Calendar.monthLabel(calYear, calMonth);
+    grid.textContent = '';
+
+    var table = el('table', 'cal-table');
+    var head = el('tr');
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) {
+      var th = el('th', null, d);
+      th.scope = 'col';
+      head.appendChild(th);
+    });
+    table.appendChild(el('thead')).appendChild(head);
+
+    var body = el('tbody');
+    window.Calendar.monthGrid(calYear, calMonth).forEach(function (week) {
+      var tr = el('tr');
+      week.forEach(function (date) {
+        var td = el('td');
+        if (!date) {
+          td.className = 'empty';
+        } else {
+          td.setAttribute('data-date', date);
+          if (date === todayStr) {
+            td.className = 'today';
+            td.setAttribute('aria-current', 'date');
+          }
+          td.appendChild(el('div', 'cal-day', String(Number(date.slice(8)))));
+          window.Calendar.tasksOn(tasks, date).forEach(function (task) {
+            var chip = el('button', 'chip ' + statusClass(task.status) + (task.id === selectedId ? ' selected' : ''), task.title);
+            chip.type = 'button';
+            var label = task.title + ', ' + task.status;
+            chip.setAttribute('aria-label', label);
+            chip.title = label;
+            chip.addEventListener('click', function () { select(task.id); });
+            td.appendChild(chip);
+          });
+        }
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    grid.appendChild(table);
+  }
+
   function render() {
-    renderList();
+    if (currentView === 'calendar') renderCalendar();
+    else renderList();
     renderDetails();
+  }
+
+  function setView(view) {
+    currentView = view;
+    document.getElementById('list-panel').hidden = view !== 'list';
+    document.getElementById('calendar-panel').hidden = view !== 'calendar';
+    document.getElementById('layout').classList.toggle('wide', view === 'calendar');
+    document.getElementById('view-list').setAttribute('aria-pressed', String(view === 'list'));
+    document.getElementById('view-calendar').setAttribute('aria-pressed', String(view === 'calendar'));
+    render();
+  }
+
+  function goToToday() {
+    var p = today().split('-');
+    calYear = Number(p[0]);
+    calMonth = Number(p[1]) - 1;
+  }
+
+  function shiftMonth(delta) {
+    var m = window.Calendar.addMonths(calYear, calMonth, delta);
+    calYear = m.year;
+    calMonth = m.month;
+    renderCalendar();
   }
 
   function select(id) {
@@ -219,6 +297,12 @@
     cancelBtn.addEventListener('click', function () { taskDialog.close(); });
     taskDialog.addEventListener('close', resetForm);
     document.getElementById('new-task-btn').addEventListener('click', startCreate);
+    goToToday();
+    document.getElementById('view-list').addEventListener('click', function () { setView('list'); });
+    document.getElementById('view-calendar').addEventListener('click', function () { setView('calendar'); });
+    document.getElementById('cal-prev').addEventListener('click', function () { shiftMonth(-1); });
+    document.getElementById('cal-next').addEventListener('click', function () { shiftMonth(1); });
+    document.getElementById('cal-today').addEventListener('click', function () { goToToday(); renderCalendar(); });
     document.getElementById('confirm-delete').addEventListener('click', function () {
       document.getElementById('confirm-dialog').close();
       var id = deletingId;

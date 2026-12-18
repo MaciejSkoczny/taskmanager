@@ -82,14 +82,15 @@ Single page, two regions plus a details panel.
 ```
 Header: "Task Admin"
 Main:
-  [ Task list  (+ "New task" button) ]   [ Task details ]
+  Toolbar: [ List | Calendar ]  [ New task ]   (see specs/calendar-view/spec.md)
+  [ Task list ]   [ Task details ]
 
   Modal pop up (opened by "New task" or "Edit"):
     [ Task form ]
 ```
 
 ### Task form pop up (create / edit)
-The task form lives in a modal `<dialog id="task-dialog" aria-labelledby="create-heading">` and is not part of the page layout. A "New task" button in the Tasks panel opens it in create mode (heading "Create task"); focus moves to the Title field. "Esc" or "Cancel" closes it without saving and resets the form.
+The task form lives in a modal `<dialog id="task-dialog" aria-labelledby="create-heading">` and is not part of the page layout. A "New task" button in the toolbar (below the header, shared by the list and calendar views) opens it in create mode (heading "Create task"); focus moves to the Title field. "Esc" or "Cancel" closes it without saving and resets the form.
 
 Fields: Title (text, `maxlength=100`, required), Start date (date, read-only: today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.

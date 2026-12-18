@@ -8,9 +8,10 @@ Guidance for AI coding agents working in this repository.
 - **Description:** A simple Task Management CRUD application. Users can create, view,
   update and delete tasks.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
-  `specs/start/spec.md` (technical spec). Read both before changing code; keep them in
+  `specs/start/spec.md` (technical spec); calendar view: `specs/calendar-view/calendar-view.feature`
+  and `specs/calendar-view/spec.md`. Read the relevant ones before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date). Covered by Playwright BDD
+- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list and month-calendar views). Covered by Playwright BDD
   e2e tests in a real browser (Chromium).
 
 ## Tech stack
@@ -19,7 +20,7 @@ Guidance for AI coding agents working in this repository.
   dependencies, no CDNs, no network requests.
 - Persistence: browser `localStorage` only (no backend).
 - E2E tests: Playwright + `playwright-bdd`, dev dependencies only (the app itself has no
-  runtime dependencies). The Gherkin file `specs/start/taskadmin.feature` is the executable
+  runtime dependencies). The Gherkin files in `specs/*/*.feature` are the executable
   test source; step definitions live in `tests/e2e/steps.js`.
 - Run: open `index.html` or serve the folder with any static server
   (e.g. `python3 -m http.server`).
@@ -39,6 +40,7 @@ index.html
 css/styles.css
 js/storage.js   # localStorage load/save
 js/tasks.js     # validate, create, update, list, get, remove
+js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day)
 js/app.js       # DOM wiring and rendering
 tests/e2e/steps.js    # Playwright BDD step definitions for the .feature file
 playwright.config.js  # Playwright + playwright-bdd config

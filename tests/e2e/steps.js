@@ -34,7 +34,7 @@ async function fillForm(page, data) {
   await page.getByLabel('Title').fill(data.title ?? '');
   if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
-  if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
+  if (data.status !== undefined) await page.getByLabel('Status', { exact: true }).selectOption(data.status);
   if (data['story points'] !== undefined) await page.getByLabel('Story points', { exact: true }).selectOption(data['story points']);
 }
 
@@ -65,7 +65,7 @@ Given('today is {string}', async ({ page }, date) => {
 // ---- Given: data setup ----
 Given('the following tasks exist:', async ({ page }, table) => {
   await seed(page, table.hashes().map((r) => ({
-    title: r.title, startDate: r['start date'], description: r.description, status: r.status, storyPoints: r['story points'],
+    title: r.title, startDate: r['start date'], dueDate: r['due date'], description: r.description, status: r.status, storyPoints: r['story points'],
   })));
 });
 
@@ -110,6 +110,74 @@ When('I create a task with no story points', async ({ page }) => {
   await openNew(page);
   await fillForm(page, { title: 'Write spec' });
   await submit(page);
+});
+
+// ---- Calendar ----
+const STATUS_COLOURS = {
+  'To Do': { cls: 'todo', bg: 'rgb(228, 231, 235)' },
+  'In Progress': { cls: 'in-progress', bg: 'rgb(254, 243, 199)' },
+  Done: { cls: 'done', bg: 'rgb(209, 250, 229)' },
+};
+
+function chipsOn(page, date, title) {
+  return page.locator(`#calendar-grid td[data-date="${date}"] .chip`).filter({ hasText: title });
+}
+
+When('I switch to the {word} view', async ({ page }, view) => {
+  await page.getByRole('button', { name: view, exact: true }).click();
+});
+
+When('I go to the next month', async ({ page }) => {
+  await page.getByRole('button', { name: 'Next month' }).click();
+});
+
+When('I go to the previous month', async ({ page }) => {
+  await page.getByRole('button', { name: 'Previous month' }).click();
+});
+
+When('I return to today', async ({ page }) => {
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+});
+
+When('I click the task {string} on {string}', async ({ page }, title, date) => {
+  await chipsOn(page, date, title).click();
+});
+
+Then('I see the calendar for {string}', async ({ page }, label) => {
+  await expect(page.locator('#calendar-heading')).toHaveText(label);
+});
+
+Then('the day {string} is marked as today', async ({ page }, date) => {
+  const cell = page.locator(`#calendar-grid td[data-date="${date}"]`);
+  await expect(cell).toHaveClass(/today/);
+  await expect(cell).toHaveAttribute('aria-current', 'date');
+});
+
+Then('the task {string} appears on {string}', async ({ page }, title, date) => {
+  await expect(chipsOn(page, date, title)).toHaveCount(1);
+});
+
+Then('the task {string} does not appear on {string}', async ({ page }, title, date) => {
+  await expect(page.locator(`#calendar-grid td[data-date="${date}"]`)).toBeVisible();
+  await expect(chipsOn(page, date, title)).toHaveCount(0);
+});
+
+Then('the task {string} is not shown in the calendar', async ({ page }, title) => {
+  await expect(page.locator('#calendar-grid td[data-date]').first()).toBeVisible();
+  await expect(page.locator('#calendar-grid .chip').filter({ hasText: title })).toHaveCount(0);
+});
+
+Then('the task {string} is shown with the {string} colour', async ({ page }, title, status) => {
+  const { cls, bg } = STATUS_COLOURS[status];
+  const chip = page.locator('#calendar-grid .chip').filter({ hasText: title }).first();
+  await expect(chip).toHaveClass(new RegExp(`\\b${cls}\\b`));
+  await expect(chip).toHaveCSS('background-color', bg);
+  await expect(chip).toHaveAttribute('aria-label', `${title}, ${status}`);
+});
+
+Then('the task list is shown', async ({ page }) => {
+  await expect(page.locator('#task-list')).toBeVisible();
+  await expect(page.locator('#calendar-panel')).toBeHidden();
 });
 
 // ---- View ----
