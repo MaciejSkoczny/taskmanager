@@ -7,7 +7,7 @@
 
   var submitBtn, cancelBtn, formHeading;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
-  var FIELDS = ['title', 'startDate', 'description', 'status'];
+  var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status'];
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -38,6 +38,7 @@
       titleBtn.addEventListener('click', function (e) { e.stopPropagation(); select(task.id); });
       main.appendChild(titleBtn);
       main.appendChild(el('div', 'task-date', task.startDate));
+      if (task.dueDate) main.appendChild(el('div', 'task-date', 'Due ' + task.dueDate));
       li.appendChild(main);
       li.appendChild(badge(task.status));
 
@@ -87,6 +88,7 @@
     }
     row('Title', document.createTextNode(task.title));
     row('Start date', document.createTextNode(task.startDate));
+    row('Due date', document.createTextNode(task.dueDate || 'No due date'));
     row('Description', document.createTextNode(task.description || 'No description'));
     row('Status', badge(task.status));
     detailsEl.appendChild(dl);
@@ -133,6 +135,7 @@
     editingId = id;
     form.elements.title.value = task.title;
     form.elements.startDate.value = task.startDate;
+    form.elements.dueDate.value = task.dueDate || '';
     form.elements.description.value = task.description;
     form.elements.status.value = task.status;
     submitBtn.textContent = 'Save changes';
@@ -161,6 +164,7 @@
     var input = {
       title: form.elements.title.value,
       startDate: form.elements.startDate.value,
+      dueDate: form.elements.dueDate.value,
       description: form.elements.description.value,
       status: form.elements.status.value
     };

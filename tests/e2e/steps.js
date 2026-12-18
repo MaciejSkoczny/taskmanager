@@ -18,6 +18,7 @@ async function seed(page, tasks) {
     id: `seed-${i}`,
     title: t.title,
     startDate: t.startDate || '2026-12-10',
+    dueDate: t.dueDate || '',
     description: t.description || '',
     status: t.status || 'To Do',
   }));
@@ -31,6 +32,7 @@ async function seed(page, tasks) {
 async function fillForm(page, data) {
   await page.getByLabel('Title').fill(data.title ?? '');
   if (data['start date'] !== undefined) await page.getByLabel('Start date').fill(data['start date']);
+  if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
   if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
 }
@@ -62,9 +64,9 @@ Given('a task exists with title {string}', async ({ page }, title) => {
 });
 
 Given(
-  'a task exists with title {string}, start date {string}, description {string} and status {string}',
-  async ({ page }, title, startDate, description, status) => {
-    await seed(page, [{ title, startDate, description, status }]);
+  'a task exists with title {string}, start date {string}, due date {string}, description {string} and status {string}',
+  async ({ page }, title, startDate, dueDate, description, status) => {
+    await seed(page, [{ title, startDate, dueDate, description, status }]);
   },
 );
 
@@ -129,6 +131,14 @@ Then('the task has start date {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details')).toContainText(value);
 });
 
+Then('the task has due date {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details')).toContainText(value);
+});
+
+Then('the task has no due date', async ({ page }) => {
+  await expect(page.locator('#task-details')).toContainText('No due date');
+});
+
 Then('the task has description {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details')).toContainText(value);
 });
@@ -152,6 +162,10 @@ Then('I see the error {string}', async ({ page }, message) => {
   await expect(page.locator('#title-error')).toHaveText(message);
 });
 
+Then('I see the due date error {string}', async ({ page }, message) => {
+  await expect(page.locator('#dueDate-error')).toHaveText(message);
+});
+
 Then('I see the tasks {string} and {string}', async ({ page }, a, b) => {
   await expect(rowOf(page, a)).toBeVisible();
   await expect(rowOf(page, b)).toBeVisible();
@@ -165,12 +179,16 @@ Then('I see the start date {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details dd').nth(1)).toHaveText(value);
 });
 
-Then('I see the description {string}', async ({ page }, value) => {
+Then('I see the due date {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details dd').nth(2)).toHaveText(value);
 });
 
-Then('I see the status {string}', async ({ page }, value) => {
+Then('I see the description {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details dd').nth(3)).toHaveText(value);
+});
+
+Then('I see the status {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(4)).toHaveText(value);
 });
 
 Then('the task {string} no longer appears in the task list', async ({ page }, title) => {

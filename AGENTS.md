@@ -50,9 +50,10 @@ from `file://`); namespaces exposed on `window`.
 
 ## Data model
 
-- Task: `{ id, title, startDate, description, status }`
+- Task: `{ id, title, startDate, dueDate, description, status }`
 - `id`: `crypto.randomUUID()` (fallback to timestamp + random)
 - `title`: required, trimmed, max 100. `startDate`: required, `YYYY-MM-DD`.
+  `dueDate`: optional (`""` if unset), `YYYY-MM-DD`, not before `startDate`.
   `description`: optional, max 500.
 - `status`: one of `"To Do"` (default), `"In Progress"`, `"Done"`.
 - Storage key `taskadmin.tasks`: JSON array. Invalid/missing data is treated as empty.

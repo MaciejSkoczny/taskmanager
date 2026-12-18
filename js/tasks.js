@@ -25,6 +25,7 @@
     return {
       title: String(input.title == null ? '' : input.title).trim(),
       startDate: String(input.startDate == null ? '' : input.startDate).trim(),
+      dueDate: String(input.dueDate == null ? '' : input.dueDate).trim(),
       description: String(input.description == null ? '' : input.description).trim(),
       status: String(input.status == null ? DEFAULT_STATUS : input.status)
     };
@@ -37,6 +38,10 @@
     else if (v.title.length > TITLE_MAX) errors.title = 'Title must be at most ' + TITLE_MAX + ' characters';
     if (!v.startDate) errors.startDate = 'Start date is required';
     else if (!isRealDate(v.startDate)) errors.startDate = 'Start date must be a valid date';
+    if (v.dueDate) {
+      if (!isRealDate(v.dueDate)) errors.dueDate = 'Due date must be a valid date';
+      else if (!errors.startDate && v.dueDate < v.startDate) errors.dueDate = 'Due date must not be before the start date';
+    }
     if (STATUSES.indexOf(v.status) === -1) errors.status = 'Status is not valid';
     if (v.description.length > DESC_MAX) errors.description = 'Description must be at most ' + DESC_MAX + ' characters';
     return { valid: Object.keys(errors).length === 0, errors: errors };
@@ -54,6 +59,7 @@
       id: newId(),
       title: v.title,
       startDate: v.startDate,
+      dueDate: v.dueDate,
       description: v.description,
       status: v.status
     };
@@ -76,6 +82,7 @@
     if (!task) throw new Error('Task not found');
     task.title = v.title;
     task.startDate = v.startDate;
+    task.dueDate = v.dueDate;
     task.description = v.description;
     task.status = v.status;
     window.Storage_.save(tasks);
