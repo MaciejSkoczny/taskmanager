@@ -106,7 +106,7 @@ The create form is reused in edit mode (no separate page or dialog).
 ### Task list
 - One row per task: title, start date, "Due YYYY-MM-DD" (only if set), status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
 - Empty state text: "No tasks yet".
-- Delete: inline confirmation (button turns into "Confirm / Cancel") — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared.
+- Delete: clicking "Delete" opens a modal confirmation dialog (`<dialog role="alertdialog">`, text `Delete task "<title>"?`, "Delete" and "Cancel" buttons) — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared. On cancel, nothing changes.
 
 ### Task details
 Shows title, start date, due date (or "No due date"), description (or "No description"), status, story points (or "Not set") of the selected task. Empty state: "Select a task to see its details".
@@ -129,7 +129,9 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, storage updated |
 | Update a task with an empty title | `Tasks.validate` fails → not saved, error "Title is required", task keeps original data |
 | Cancel updating a task | Cancel → edit mode left, task unchanged |
-| Delete a task | Delete + confirm → `Tasks.remove` → row disappears, storage updated |
+| Confirm before deleting a task | Delete → confirmation dialog shown, task still in list |
+| Delete a task | Delete + confirm in dialog → `Tasks.remove` → row disappears, storage updated |
+| Cancel deleting a task | Delete + cancel in dialog → task unchanged |
 
 ## 7. Non-functional
 
