@@ -3,6 +3,7 @@
 
   var STATUSES = ['To Do', 'In Progress', 'Done'];
   var DEFAULT_STATUS = 'To Do';
+  var STORY_POINTS = [1, 2, 3, 5, 8, 13, 21];
   var TITLE_MAX = 100;
   var DESC_MAX = 500;
 
@@ -27,7 +28,8 @@
       startDate: String(input.startDate == null ? '' : input.startDate).trim(),
       dueDate: String(input.dueDate == null ? '' : input.dueDate).trim(),
       description: String(input.description == null ? '' : input.description).trim(),
-      status: String(input.status == null ? DEFAULT_STATUS : input.status)
+      status: String(input.status == null ? DEFAULT_STATUS : input.status),
+      storyPoints: String(input.storyPoints == null ? '' : input.storyPoints).trim()
     };
   }
 
@@ -43,6 +45,8 @@
       else if (!errors.startDate && v.dueDate < v.startDate) errors.dueDate = 'Due date must not be before the start date';
     }
     if (STATUSES.indexOf(v.status) === -1) errors.status = 'Status is not valid';
+    if (!v.storyPoints) errors.storyPoints = 'Story points are required';
+    else if (STORY_POINTS.map(String).indexOf(v.storyPoints) === -1) errors.storyPoints = 'Story points must be one of ' + STORY_POINTS.join(', ');
     if (v.description.length > DESC_MAX) errors.description = 'Description must be at most ' + DESC_MAX + ' characters';
     return { valid: Object.keys(errors).length === 0, errors: errors };
   }
@@ -61,7 +65,8 @@
       startDate: v.startDate,
       dueDate: v.dueDate,
       description: v.description,
-      status: v.status
+      status: v.status,
+      storyPoints: Number(v.storyPoints)
     };
     var tasks = window.Storage_.load();
     tasks.push(task);
@@ -85,6 +90,7 @@
     task.dueDate = v.dueDate;
     task.description = v.description;
     task.status = v.status;
+    task.storyPoints = Number(v.storyPoints);
     window.Storage_.save(tasks);
     return task;
   }
@@ -115,6 +121,7 @@
   window.Tasks = {
     STATUSES: STATUSES,
     DEFAULT_STATUS: DEFAULT_STATUS,
+    STORY_POINTS: STORY_POINTS,
     validate: validate,
     create: create,
     update: update,

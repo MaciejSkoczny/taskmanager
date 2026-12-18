@@ -7,7 +7,7 @@
 
   var submitBtn, cancelBtn, formHeading;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
-  var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status'];
+  var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -91,6 +91,7 @@
     row('Due date', document.createTextNode(task.dueDate || 'No due date'));
     row('Description', document.createTextNode(task.description || 'No description'));
     row('Status', badge(task.status));
+    row('Story points', document.createTextNode(task.storyPoints == null ? 'Not set' : String(task.storyPoints)));
     detailsEl.appendChild(dl);
   }
 
@@ -138,10 +139,16 @@
     form.elements.dueDate.value = task.dueDate || '';
     form.elements.description.value = task.description;
     form.elements.status.value = task.status;
+    form.elements.storyPoints.value = task.storyPoints == null ? '' : String(task.storyPoints);
     submitBtn.textContent = 'Save changes';
     cancelBtn.hidden = false;
     formHeading.textContent = 'Edit task';
     form.elements.title.focus();
+  }
+
+  function warn(message) {
+    document.getElementById('warning-text').textContent = message;
+    document.getElementById('warning-dialog').showModal();
   }
 
   function alertError(message) {
@@ -166,7 +173,8 @@
       startDate: form.elements.startDate.value,
       dueDate: form.elements.dueDate.value,
       description: form.elements.description.value,
-      status: form.elements.status.value
+      status: form.elements.status.value,
+      storyPoints: form.elements.storyPoints.value
     };
     try {
       var task = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
@@ -176,6 +184,7 @@
     } catch (err) {
       if (err.validation) {
         showErrors(err.validation);
+        if (!input.storyPoints) { warn(err.validation.storyPoints); return; }
         var first = FIELDS.filter(function (n) { return err.validation[n]; })[0];
         if (first) form.elements[first].focus();
       } else {
@@ -195,6 +204,20 @@
     cancelBtn = document.getElementById('cancel-edit');
     formHeading = document.getElementById('create-heading');
     cancelBtn.addEventListener('click', resetForm);
+    document.getElementById('warning-ok').addEventListener('click', function () {
+      document.getElementById('warning-dialog').close();
+      form.elements.storyPoints.focus();
+    });
+
+    var spSelect = document.getElementById('storyPoints');
+    var placeholder = el('option', null, 'Select…');
+    placeholder.value = '';
+    spSelect.appendChild(placeholder);
+    window.Tasks.STORY_POINTS.forEach(function (n) {
+      var o = el('option', null, String(n));
+      o.value = String(n);
+      spSelect.appendChild(o);
+    });
 
     window.Tasks.STATUSES.forEach(function (s) {
       var opt = el('option', null, s);

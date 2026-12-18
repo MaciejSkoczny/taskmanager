@@ -21,6 +21,7 @@ async function seed(page, tasks) {
     dueDate: t.dueDate || '',
     description: t.description || '',
     status: t.status || 'To Do',
+    storyPoints: t.storyPoints ? Number(t.storyPoints) : 3,
   }));
   await page.evaluate(
     ([key, value]) => localStorage.setItem(key, JSON.stringify(value)),
@@ -35,6 +36,7 @@ async function fillForm(page, data) {
   if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
   if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
+  if (data['story points'] !== undefined) await page.getByLabel('Story points').selectOption(data['story points']);
 }
 
 async function submit(page) {
@@ -64,9 +66,9 @@ Given('a task exists with title {string}', async ({ page }, title) => {
 });
 
 Given(
-  'a task exists with title {string}, start date {string}, due date {string}, description {string} and status {string}',
-  async ({ page }, title, startDate, dueDate, description, status) => {
-    await seed(page, [{ title, startDate, dueDate, description, status }]);
+  'a task exists with title {string}, start date {string}, due date {string}, description {string}, status {string} and story points {string}',
+  async ({ page }, title, startDate, dueDate, description, status, storyPoints) => {
+    await seed(page, [{ title, startDate, dueDate, description, status, storyPoints }]);
   },
 );
 
@@ -78,7 +80,12 @@ When('I create a task with the following data:', async ({ page }, table) => {
 });
 
 When('I create a task with an empty title', async ({ page }) => {
-  await fillForm(page, { title: '', 'start date': '2026-12-10' });
+  await fillForm(page, { title: '', 'start date': '2026-12-10', 'story points': '3' });
+  await submit(page);
+});
+
+When('I create a task with no story points', async ({ page }) => {
+  await fillForm(page, { title: 'Write spec', 'start date': '2026-12-10' });
   await submit(page);
 });
 
@@ -139,6 +146,14 @@ Then('the task has no due date', async ({ page }) => {
   await expect(page.locator('#task-details')).toContainText('No due date');
 });
 
+Then('the task has story points {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details')).toContainText(value);
+});
+
+Then('I see the warning {string}', async ({ page }, message) => {
+  await expect(page.getByRole('alertdialog')).toContainText(message);
+});
+
 Then('the task has description {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details')).toContainText(value);
 });
@@ -189,6 +204,10 @@ Then('I see the description {string}', async ({ page }, value) => {
 
 Then('I see the status {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details dd').nth(4)).toHaveText(value);
+});
+
+Then('I see the story points {string}', async ({ page }, value) => {
+  await expect(page.locator('#task-details dd').nth(5)).toHaveText(value);
 });
 
 Then('the task {string} no longer appears in the task list', async ({ page }, title) => {
