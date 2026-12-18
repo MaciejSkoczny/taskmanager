@@ -41,10 +41,14 @@ css/styles.css
 js/storage.js   # localStorage load/save
 js/tasks.js     # validate, create, update, list, get, remove
 js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day)
-js/app.js       # DOM wiring and rendering
-tests/e2e/steps.js    # Playwright BDD step definitions for the .feature file
+js/app.js       # DOM wiring and rendering (list/calendar views, task pop up, dialogs)
+specs/start/            # taskadmin.feature + spec.md (tasks: create, view, update, delete)
+specs/calendar-view/    # calendar-view.feature + spec.md (month calendar view)
+tests/e2e/steps.js    # Playwright BDD step definitions for all .feature files
 playwright.config.js  # Playwright + playwright-bdd config
 package.json          # dev dependencies and test scripts only
+.github/workflows/e2e.yml                # CI: e2e tests, then deploy to GitHub Pages
+.claude/skills/newfeature-workflow/      # project skill for building new features
 ```
 
 Plain classic scripts loaded with `defer` in this order (no ES modules, so it works
@@ -64,7 +68,8 @@ from `file://`); namespaces exposed on `window`.
 
 ## Technical rules
 
-- Scope is create, view, update, delete. Update reuses the create form in edit mode. The form
+- Scope is create, view, update, delete, plus a read-only month calendar view (List / Calendar
+  switcher in the toolbar, shared details panel). Update reuses the create form in edit mode. The form
   lives in a modal `<dialog id="task-dialog">` opened by "New task" / "Edit"; it closes on save,
   Cancel or Esc.
 - When changing behaviour, update the `.feature` file and `tests/e2e/steps.js` together; all
@@ -73,7 +78,12 @@ from `file://`); namespaces exposed on `window`.
 - Delete confirmation is a modal `<dialog>` in the page (like the story points warning), not `window.confirm`.
 - Wrap `localStorage` writes in try/catch and show an error on failure.
 - Accessible, responsive UI (task list and details in two columns at >= 768px); labelled inputs, `aria-live`
-  for messages, real `<button>` elements.
+  for messages, real `<button>` elements. Status is never conveyed by colour alone (text or
+  `aria-label` as well). Status CSS classes come from `statusClass()` in `app.js`
+  (`todo`, `in-progress`, `done`).
+- Tests: locate form fields with `getByLabel(..., { exact: true })` (badges and legends carry
+  similar `aria-label`s); fix the date with `page.clock.setFixedTime` (step `today is "..."`)
+  for anything that depends on the current date.
 
 ## Repository
 
@@ -84,6 +94,10 @@ from `file://`); namespaces exposed on `window`.
 
 ## Conventions
 
-- Commit only when asked. Do not commit secrets (`.env`, credentials files).
+- New features: use the `newfeature-workflow` skill (branch, Gherkin, spec, user review, build,
+  run, tests). Work on a `feature/<name>` branch, never directly on `main`.
+- Commit only when asked, in three commits: Gherkin, spec, then implementation with tests.
+  Merge to `main` and push only when asked; a push to `main` deploys if the tests pass.
+- Do not commit secrets (`.env`, credentials files, API tokens such as Figma's).
 - Keep changes small and focused; do not add dependencies or tooling without a reason.
 - Keep the "Status" and "Layout" sections current as the code changes.
