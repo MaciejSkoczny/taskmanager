@@ -6,8 +6,19 @@ Feature: Task administration
   Background:
     Given I am on the task management application
 
+  Scenario: Open the task form in a pop up
+    When I click New task
+    Then I see the task pop up titled "Create task"
+
+  Scenario: Cancel the new task pop up
+    When I click New task
+    And I cancel the task pop up
+    Then the task pop up is closed
+    And the task is not saved
+
   Scenario: New task dates default to today
     Given today is "2026-12-18"
+    When I click New task
     Then the start date field shows "2026-12-18" and is read-only
     And the due date field shows "2026-12-18"
 
@@ -22,11 +33,13 @@ Feature: Task administration
     And the task has description "Draft the Gherkin feature"
     And the task has status "In Progress"
     And the task has story points "5"
+    And the task pop up is closed
 
   Scenario: Create a task without a title
     When I create a task with an empty title
     Then the task is not saved
     And I see the error "Title is required"
+    And the task pop up stays open
 
   Scenario: Create a task without story points
     When I create a task with no story points
@@ -68,6 +81,12 @@ Feature: Task administration
     And I see the status "In Progress"
     And I see the story points "8"
 
+  Scenario: Edit a task in a pop up
+    Given a task exists with title "Write spec"
+    When I click edit on the task "Write spec"
+    Then I see the task pop up titled "Edit task"
+    And the title field shows "Write spec"
+
   Scenario: Update a task
     Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "To Do" and story points "3"
     When I edit the task "Write spec" and change it to:
@@ -81,18 +100,21 @@ Feature: Task administration
     And the task has story points "13"
     And the task "Write final spec" shows story points "13" in the list
     And the task "Write spec" no longer appears in the task list
+    And the task pop up is closed
 
   Scenario: Update a task with an empty title
     Given a task exists with title "Write spec"
     When I edit the task "Write spec" and clear the title
     Then the changes are not saved
     And I see the error "Title is required"
+    And the task pop up stays open
     And the task "Write spec" keeps its original data
 
   Scenario: Cancel updating a task
     Given a task exists with title "Write spec"
     When I edit the task "Write spec", change the title to "Other" and cancel
     Then the task "Write spec" keeps its original data
+    And the task pop up is closed
 
   Scenario: Confirm before deleting a task
     Given a task exists with title "Write spec"
