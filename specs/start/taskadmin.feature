@@ -6,10 +6,16 @@ Feature: Task administration
   Background:
     Given I am on the task management application
 
+  Scenario: New task dates default to today
+    Given today is "2026-12-18"
+    Then the start date field shows "2026-12-18" and is read-only
+    And the due date field shows "2026-12-18"
+
   Scenario: Create a task with all fields
+    Given today is "2026-12-10"
     When I create a task with the following data:
-      | title            | start date | due date   | description                  | status      | story points |
-      | Write spec       | 2026-12-10 | 2026-12-15 | Draft the Gherkin feature    | In Progress | 5            |
+      | title            | due date   | description                  | status      | story points |
+      | Write spec       | 2026-12-15 | Draft the Gherkin feature    | In Progress | 5            |
     Then the task "Write spec" is saved
     And the task has start date "2026-12-10"
     And the task has due date "2026-12-15"
@@ -29,15 +35,16 @@ Feature: Task administration
 
   Scenario: Create a task without a due date
     When I create a task with the following data:
-      | title      | start date | due date | description | status | story points |
-      | Write spec | 2026-12-10 |          |             | To Do  | 3            |
+      | title      | due date | description | status | story points |
+      | Write spec |          |             | To Do  | 3            |
     Then the task "Write spec" is saved
     And the task has no due date
 
   Scenario: Create a task with a due date before the start date
+    Given today is "2026-12-10"
     When I create a task with the following data:
-      | title      | start date | due date   | description | status | story points |
-      | Write spec | 2026-12-10 | 2026-12-09 |             | To Do  | 3            |
+      | title      | due date   | description | status | story points |
+      | Write spec | 2026-12-09 |             | To Do  | 3            |
     Then the task is not saved
     And I see the due date error "Due date must not be before the start date"
 
@@ -62,10 +69,10 @@ Feature: Task administration
   Scenario: Update a task
     Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "To Do" and story points "3"
     When I edit the task "Write spec" and change it to:
-      | title             | start date | due date   | description         | status      | story points |
-      | Write final spec  | 2026-12-12 | 2026-12-20 | Finalize the spec   | In Progress | 13           |
+      | title             | due date   | description         | status      | story points |
+      | Write final spec  | 2026-12-20 | Finalize the spec   | In Progress | 13           |
     Then the task "Write final spec" is saved
-    And the task has start date "2026-12-12"
+    And the task has start date "2026-12-10"
     And the task has due date "2026-12-20"
     And the task has description "Finalize the spec"
     And the task has status "In Progress"
