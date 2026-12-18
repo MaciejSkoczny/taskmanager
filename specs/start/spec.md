@@ -31,7 +31,7 @@ Scripts are loaded in order at the end of `<body>` with `defer`: `storage.js`, `
 Task = {
   id: string,          // crypto.randomUUID(), fallback Date.now().toString(36) + random
   title: string,       // required, trimmed, 1-100 chars
-  startDate: string,   // "YYYY-MM-DD" (value of <input type="date">), required
+  startDate: string,   // "YYYY-MM-DD", required; set automatically to today (local date) on create, unchanged on update
   dueDate: string,     // "YYYY-MM-DD", optional ("" when not set), must not be before startDate
   description: string, // optional, trimmed, max 500 chars
   status: string,      // one of STATUSES
@@ -87,7 +87,7 @@ Main:
 ```
 
 ### Create task form
-Fields: Title (text, `maxlength=100`, required), Start date (date, required), Due date (date, optional), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
+Fields: Title (text, `maxlength=100`, required), Start date (date, read-only: today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.
 - On success: form resets, list re-renders, new task is shown as selected in details.
 
@@ -114,11 +114,13 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 ### Rendering rules
 - Build DOM with `createElement` / `textContent`. Never use `innerHTML` with user data (prevents XSS).
 - Dates displayed as stored (`YYYY-MM-DD`).
+- "Today" is the browser's local date, formatted `YYYY-MM-DD`. The form (create mode and after every reset) is prefilled with today in Start date and Due date; the start date of a new task is taken from today at submit time, not from the field.
 
 ## 6. Scenario mapping
 
 | Feature scenario | Implementation |
 |---|---|
+| New task dates default to today | Form prefilled: Start date (read-only) and Due date = today |
 | Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
 | Create a task without story points | `Tasks.validate` fails → not saved, warning dialog "Story points are required" |
 | Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
