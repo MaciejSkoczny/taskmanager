@@ -10,7 +10,7 @@ Guidance for AI coding agents working in this repository.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
   `specs/start/spec.md` (technical spec). Read both before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (create, view, update, delete). Covered by Playwright BDD
+- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date). Covered by Playwright BDD
   e2e tests in a real browser (Chromium).
 
 ## Tech stack
@@ -74,7 +74,8 @@ from `file://`); namespaces exposed on `window`.
 
 - Default branch: `main`
 - Git identity is configured globally; do not override it per repo.
-- No remote is configured yet.
+- Remote: `origin` = `https://github.com/MaciejSkoczny/taskmanager.git`. Live site:
+  https://maciejskoczny.github.io/taskmanager/ (deployed by CI from `main`).
 
 ## Conventions
 
