@@ -34,10 +34,12 @@ Task = {
   startDate: string,   // "YYYY-MM-DD" (value of <input type="date">), required
   dueDate: string,     // "YYYY-MM-DD", optional ("" when not set), must not be before startDate
   description: string, // optional, trimmed, max 500 chars
-  status: string       // one of STATUSES
+  status: string,      // one of STATUSES
+  storyPoints: number  // required, one of STORY_POINTS (tasks stored before this field existed have none)
 }
 
 STATUSES = ["To Do", "In Progress", "Done"]
+STORY_POINTS = [1, 2, 3, 5, 8, 13, 21]   // Fibonacci
 ```
 
 Default status for a new task: `"To Do"`.
@@ -56,14 +58,15 @@ Default status for a new task: `"To Do"`.
 - `save(tasks: Task[]): void` (throws on failure)
 
 ### tasks.js
-- `validate(input): { valid: boolean, errors: { title?: string, startDate?: string, dueDate?: string, status?: string, description?: string } }`
+- `validate(input): { valid: boolean, errors: { title?: string, startDate?: string, dueDate?: string, status?: string, storyPoints?: string, description?: string } }`
   - title: required → `"Title is required"`; max 100.
   - startDate: required, must match `YYYY-MM-DD` and be a real date.
   - dueDate: optional; if given, must match `YYYY-MM-DD` and be a real date (`"Due date must be a valid date"`) and not be before `startDate` (`"Due date must not be before the start date"`).
   - status: must be in `STATUSES`.
+  - storyPoints: required → `"Story points are required"`; must be in `STORY_POINTS` (`"Story points must be one of 1, 2, 3, 5, 8, 13, 21"`). Required on create and update.
   - description: max 500.
 - `create(input): Task` – validates, builds a task with new `id`, appends and saves. Throws a validation error object if invalid.
-- `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `dueDate`, `description` and `status` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
+- `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `dueDate`, `description`, `status` and `storyPoints` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
 - `list(): Task[]` – returns all tasks, sorted by `startDate` ascending, ties by creation order.
 - `get(id): Task | undefined`
 - `remove(id): boolean` – deletes and saves; returns whether a task was removed.
@@ -84,9 +87,11 @@ Main:
 ```
 
 ### Create task form
-Fields: Title (text, `maxlength=100`, required), Start date (date, required), Due date (date, optional), Description (textarea, `maxlength=500`), Status (select, default "To Do"). Submit button "Add task" ("Save changes" in edit mode).
+Fields: Title (text, `maxlength=100`, required), Start date (date, required), Due date (date, optional), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.
 - On success: form resets, list re-renders, new task is shown as selected in details.
+
+- If Story points is empty on submit, nothing is saved and a modal warning dialog (`<dialog role="alertdialog">`, text "Story points are required", "OK" button) is shown in addition to the inline error; closing it focuses the field.
 
 ### Edit task
 The create form is reused in edit mode (no separate page or dialog).
@@ -104,7 +109,7 @@ The create form is reused in edit mode (no separate page or dialog).
 - Delete: inline confirmation (button turns into "Confirm / Cancel") — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared.
 
 ### Task details
-Shows title, start date, due date (or "No due date"), description (or "No description"), status of the selected task. Empty state: "Select a task to see its details".
+Shows title, start date, due date (or "No due date"), description (or "No description"), status, story points (or "Not set") of the selected task. Empty state: "Select a task to see its details".
 
 ### Rendering rules
 - Build DOM with `createElement` / `textContent`. Never use `innerHTML` with user data (prevents XSS).
@@ -115,6 +120,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | Feature scenario | Implementation |
 |---|---|
 | Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
+| Create a task without story points | `Tasks.validate` fails → not saved, warning dialog "Story points are required" |
 | Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
 | Create a task with a due date before the start date | `Tasks.validate` fails → not saved, error "Due date must not be before the start date" under due date field |
 | Create a task without a title | `Tasks.validate` fails → not saved, error "Title is required" shown under title field |
