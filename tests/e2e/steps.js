@@ -114,10 +114,15 @@ When('I create a task with no story points', async ({ page }) => {
 
 // ---- Calendar ----
 const STATUS_COLOURS = {
-  'To Do': { cls: 'todo', bg: 'rgb(228, 231, 235)' },
-  'In Progress': { cls: 'in-progress', bg: 'rgb(254, 243, 199)' },
-  Done: { cls: 'done', bg: 'rgb(209, 250, 229)' },
+  'To Do': { cls: 'todo', bg: 'rgb(225, 240, 255)' },
+  'In Progress': { cls: 'in-progress', bg: 'rgb(255, 233, 226)' },
+  Done: { cls: 'done', bg: 'rgb(238, 233, 255)' },
 };
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
 
 function chipsOn(page, date, title) {
   return page.locator(`#calendar-grid td[data-date="${date}"] .chip`).filter({ hasText: title });
@@ -173,6 +178,18 @@ Then('the task {string} is shown with the {string} colour', async ({ page }, tit
   await expect(chip).toHaveClass(new RegExp(`\\b${cls}\\b`));
   await expect(chip).toHaveCSS('background-color', bg);
   await expect(chip).toHaveAttribute('aria-label', `${title}, ${status}`);
+});
+
+Then('the {string} button has the background colour {string}', async ({ page }, name, hex) => {
+  await expect(page.getByRole('button', { name, exact: true })).toHaveCSS('background-color', hexToRgb(hex));
+});
+
+Then('the list badge of the task {string} is shown with the {string} colour', async ({ page }, title, status) => {
+  const { cls, bg } = STATUS_COLOURS[status];
+  const badge = rowOf(page, title).locator('.badge:not(.points)');
+  await expect(badge).toHaveText(status);
+  await expect(badge).toHaveClass(new RegExp(`\\b${cls}\\b`));
+  await expect(badge).toHaveCSS('background-color', bg);
 });
 
 Then('the task list is shown', async ({ page }) => {

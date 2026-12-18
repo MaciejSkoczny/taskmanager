@@ -9,7 +9,7 @@ Guidance for AI coding agents working in this repository.
   update and delete tasks.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
   `specs/start/spec.md` (technical spec); calendar view: `specs/calendar-view/calendar-view.feature`
-  and `specs/calendar-view/spec.md`. Read the relevant ones before changing code; keep them in
+  and `specs/calendar-view/spec.md`; visual design (Figma tokens): `specs/figma-design/`. Read the relevant ones before changing code; keep them in
   sync with the implementation.
 - **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list and month-calendar views). Covered by Playwright BDD
   e2e tests in a real browser (Chromium).
@@ -44,6 +44,7 @@ js/calendar.js  # pure date logic for the calendar view (month grid, tasks per d
 js/app.js       # DOM wiring and rendering (list/calendar views, task pop up, dialogs)
 specs/start/            # taskadmin.feature + spec.md (tasks: create, view, update, delete)
 specs/calendar-view/    # calendar-view.feature + spec.md (month calendar view)
+specs/figma-design/     # figma-design.feature + spec.md (colours, type, radii from the Figma file)
 tests/e2e/steps.js    # Playwright BDD step definitions for all .feature files
 playwright.config.js  # Playwright + playwright-bdd config
 package.json          # dev dependencies and test scripts only
@@ -77,6 +78,9 @@ from `file://`); namespaces exposed on `window`.
 - Render with `createElement`/`textContent`; never `innerHTML` with user data (XSS).
 - Delete confirmation is a modal `<dialog>` in the page (like the story points warning), not `window.confirm`.
 - Wrap `localStorage` writes in try/catch and show an error on failure.
+- Styling: use the CSS custom properties in `css/styles.css` (tokens from the Figma design, see
+  `specs/figma-design/spec.md`); no hard-coded colours in new rules. Fonts: Lexend Deca / Manrope
+  are named first but never loaded from a CDN. Keep text/background pairs at WCAG AA contrast.
 - Accessible, responsive UI (task list and details in two columns at >= 768px); labelled inputs, `aria-live`
   for messages, real `<button>` elements. Status is never conveyed by colour alone (text or
   `aria-label` as well). Status CSS classes come from `statusClass()` in `app.js`
