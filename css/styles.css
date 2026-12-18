@@ -41,7 +41,21 @@ body {
   .layout { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
-.column { display: grid; gap: var(--gap); }
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.panel-head h2 { margin: 0; }
+
+.task-dialog {
+  width: min(32rem, 92vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  background: var(--surface);
+  color: var(--text);
+}
+.task-dialog::backdrop { background: rgba(31, 41, 51, 0.5); }
+.task-dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
 
 .panel {
   background: var(--surface);

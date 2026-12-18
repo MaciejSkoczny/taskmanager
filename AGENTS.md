@@ -62,13 +62,15 @@ from `file://`); namespaces exposed on `window`.
 
 ## Technical rules
 
-- Scope is create, view, update, delete. Update reuses the create form in edit mode.
+- Scope is create, view, update, delete. Update reuses the create form in edit mode. The form
+  lives in a modal `<dialog id="task-dialog">` opened by "New task" / "Edit"; it closes on save,
+  Cancel or Esc.
 - When changing behaviour, update the `.feature` file and `tests/e2e/steps.js` together; all
   scenarios must pass.
 - Render with `createElement`/`textContent`; never `innerHTML` with user data (XSS).
 - Delete confirmation is a modal `<dialog>` in the page (like the story points warning), not `window.confirm`.
 - Wrap `localStorage` writes in try/catch and show an error on failure.
-- Accessible, responsive UI (two columns at >= 768px); labelled inputs, `aria-live`
+- Accessible, responsive UI (task list and details in two columns at >= 768px); labelled inputs, `aria-live`
   for messages, real `<button>` elements.
 
 ## Repository

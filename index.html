@@ -12,58 +12,59 @@
   </header>
 
   <main class="layout">
-    <section class="panel" aria-labelledby="create-heading">
-      <h2 id="create-heading">Create task</h2>
-      <form id="task-form" novalidate>
-        <div class="field">
-          <label for="title">Title</label>
-          <input id="title" name="title" type="text" maxlength="100" required aria-describedby="title-error">
-          <p class="error" id="title-error" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="startDate">Start date</label>
-          <input id="startDate" name="startDate" type="date" required readonly aria-describedby="startDate-error">
-          <p class="error" id="startDate-error" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="dueDate">Due date</label>
-          <input id="dueDate" name="dueDate" type="date" aria-describedby="dueDate-error">
-          <p class="error" id="dueDate-error" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="description">Description</label>
-          <textarea id="description" name="description" rows="4" maxlength="500" aria-describedby="description-error"></textarea>
-          <p class="error" id="description-error" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="status">Status</label>
-          <select id="status" name="status" aria-describedby="status-error"></select>
-          <p class="error" id="status-error" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="storyPoints">Story points</label>
-          <select id="storyPoints" name="storyPoints" required aria-describedby="storyPoints-error"></select>
-          <p class="error" id="storyPoints-error" aria-live="polite"></p>
-        </div>
-        <p class="error" id="form-error" aria-live="polite"></p>
-        <button type="submit" class="btn primary" id="submit-btn">Add task</button>
-        <button type="button" class="btn" id="cancel-edit" hidden>Cancel</button>
-      </form>
+    <section class="panel" aria-labelledby="list-heading">
+      <div class="panel-head">
+        <h2 id="list-heading">Tasks</h2>
+        <button type="button" class="btn primary" id="new-task-btn">New task</button>
+      </div>
+      <ul id="task-list" class="task-list"></ul>
+      <p id="empty-list" class="muted">No tasks yet</p>
     </section>
 
-    <div class="column">
-      <section class="panel" aria-labelledby="list-heading">
-        <h2 id="list-heading">Tasks</h2>
-        <ul id="task-list" class="task-list"></ul>
-        <p id="empty-list" class="muted">No tasks yet</p>
-      </section>
-
-      <section class="panel" aria-labelledby="details-heading">
-        <h2 id="details-heading">Task details</h2>
-        <div id="task-details" aria-live="polite"></div>
-      </section>
-    </div>
+    <section class="panel" aria-labelledby="details-heading">
+      <h2 id="details-heading">Task details</h2>
+      <div id="task-details" aria-live="polite"></div>
+    </section>
   </main>
+
+  <dialog id="task-dialog" class="task-dialog" aria-labelledby="create-heading">
+    <h2 id="create-heading">Create task</h2>
+    <form id="task-form" novalidate>
+      <div class="field">
+        <label for="title">Title</label>
+        <input id="title" name="title" type="text" maxlength="100" required aria-describedby="title-error">
+        <p class="error" id="title-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="startDate">Start date</label>
+        <input id="startDate" name="startDate" type="date" required readonly aria-describedby="startDate-error">
+        <p class="error" id="startDate-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="dueDate">Due date</label>
+        <input id="dueDate" name="dueDate" type="date" aria-describedby="dueDate-error">
+        <p class="error" id="dueDate-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="4" maxlength="500" aria-describedby="description-error"></textarea>
+        <p class="error" id="description-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status" aria-describedby="status-error"></select>
+        <p class="error" id="status-error" aria-live="polite"></p>
+      </div>
+      <div class="field">
+        <label for="storyPoints">Story points</label>
+        <select id="storyPoints" name="storyPoints" required aria-describedby="storyPoints-error"></select>
+        <p class="error" id="storyPoints-error" aria-live="polite"></p>
+      </div>
+      <p class="error" id="form-error" aria-live="polite"></p>
+      <button type="submit" class="btn primary" id="submit-btn">Add task</button>
+      <button type="button" class="btn" id="cancel-edit">Cancel</button>
+    </form>
+  </dialog>
 
   <dialog id="warning-dialog" role="alertdialog" aria-labelledby="warning-text">
     <p id="warning-text"></p>

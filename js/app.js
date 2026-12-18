@@ -5,7 +5,7 @@
   var deletingId = null;
   var editingId = null;
 
-  var submitBtn, cancelBtn, formHeading;
+  var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
   var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
 
@@ -117,7 +117,7 @@
       alertError(e.message);
     }
     if (selectedId === id) selectedId = null;
-    if (editingId === id) resetForm();
+    if (editingId === id) taskDialog.close();
     render();
   }
 
@@ -130,7 +130,6 @@
     showErrors({});
     formError.textContent = '';
     submitBtn.textContent = 'Add task';
-    cancelBtn.hidden = true;
     formHeading.textContent = 'Create task';
   }
 
@@ -147,8 +146,14 @@
     form.elements.status.value = task.status;
     form.elements.storyPoints.value = task.storyPoints == null ? '' : String(task.storyPoints);
     submitBtn.textContent = 'Save changes';
-    cancelBtn.hidden = false;
     formHeading.textContent = 'Edit task';
+    taskDialog.showModal();
+    form.elements.title.focus();
+  }
+
+  function startCreate() {
+    resetForm();
+    taskDialog.showModal();
     form.elements.title.focus();
   }
 
@@ -185,6 +190,7 @@
     try {
       var task = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
       resetForm();
+      taskDialog.close();
       selectedId = task.id;
       render();
     } catch (err) {
@@ -209,7 +215,10 @@
     submitBtn = document.getElementById('submit-btn');
     cancelBtn = document.getElementById('cancel-edit');
     formHeading = document.getElementById('create-heading');
-    cancelBtn.addEventListener('click', resetForm);
+    taskDialog = document.getElementById('task-dialog');
+    cancelBtn.addEventListener('click', function () { taskDialog.close(); });
+    taskDialog.addEventListener('close', resetForm);
+    document.getElementById('new-task-btn').addEventListener('click', startCreate);
     document.getElementById('confirm-delete').addEventListener('click', function () {
       document.getElementById('confirm-dialog').close();
       var id = deletingId;

@@ -42,6 +42,10 @@ async function submit(page) {
   await page.locator('#task-form button[type=submit]').click();
 }
 
+async function openNew(page) {
+  await page.getByRole('button', { name: 'New task' }).click();
+}
+
 async function openEdit(page, title) {
   await rowOf(page, title).getByRole('button', { name: `Edit ${title}` }).click();
 }
@@ -77,18 +81,33 @@ Given(
 );
 
 // ---- Create ----
+When('I click New task', async ({ page }) => {
+  await openNew(page);
+});
+
+When('I cancel the task pop up', async ({ page }) => {
+  await page.locator('#task-dialog').getByRole('button', { name: 'Cancel' }).click();
+});
+
+When('I click edit on the task {string}', async ({ page }, title) => {
+  await openEdit(page, title);
+});
+
 When('I create a task with the following data:', async ({ page }, table) => {
   const row = table.hashes()[0];
+  await openNew(page);
   await fillForm(page, row);
   await submit(page);
 });
 
 When('I create a task with an empty title', async ({ page }) => {
+  await openNew(page);
   await fillForm(page, { title: '', 'story points': '3' });
   await submit(page);
 });
 
 When('I create a task with no story points', async ({ page }) => {
+  await openNew(page);
   await fillForm(page, { title: 'Write spec' });
   await submit(page);
 });
@@ -121,7 +140,7 @@ When(
   async ({ page }, title, newTitle) => {
     await openEdit(page, title);
     await page.getByLabel('Title').fill(newTitle);
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('#task-dialog').getByRole('button', { name: 'Cancel' }).click();
   },
 );
 
@@ -141,6 +160,23 @@ When('I delete the task {string} and cancel', async ({ page }, title) => {
 });
 
 // ---- Then ----
+Then('I see the task pop up titled {string}', async ({ page }, heading) => {
+  await expect(page.locator('#task-dialog')).toBeVisible();
+  await expect(page.locator('#task-dialog h2')).toHaveText(heading);
+});
+
+Then('the task pop up is closed', async ({ page }) => {
+  await expect(page.locator('#task-dialog')).not.toBeVisible();
+});
+
+Then('the task pop up stays open', async ({ page }) => {
+  await expect(page.locator('#task-dialog')).toBeVisible();
+});
+
+Then('the title field shows {string}', async ({ page }, value) => {
+  await expect(page.getByLabel('Title')).toHaveValue(value);
+});
+
 Then('the task {string} is saved', async ({ page }, title) => {
   await expect(rowOf(page, title)).toBeVisible();
   const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
