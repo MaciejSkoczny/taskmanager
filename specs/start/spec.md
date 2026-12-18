@@ -104,7 +104,7 @@ The create form is reused in edit mode (no separate page or dialog).
 - Storage write failures show the same error message as on create.
 
 ### Task list
-- One row per task: title, start date, "Due YYYY-MM-DD" (only if set), status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
+- One row per task: title, start date, "Due YYYY-MM-DD" (only if set), story points badge ("N pts", right side next to the status badge; only if set, `aria-label` "N story points"), status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
 - Empty state text: "No tasks yet".
 - Delete: clicking "Delete" opens a modal confirmation dialog (`<dialog role="alertdialog">`, text `Delete task "<title>"?`, "Delete" and "Cancel" buttons) — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared. On cancel, nothing changes.
 
@@ -126,7 +126,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
 | Create a task with a due date before the start date | `Tasks.validate` fails → not saved, error "Due date must not be before the start date" under due date field |
 | Create a task without a title | `Tasks.validate` fails → not saved, error "Title is required" shown under title field |
-| View the list of tasks | `Tasks.list` rendered in the list region on load and after each change |
+| View the list of tasks | `Tasks.list` rendered in the list region on load and after each change, each row with its story points badge |
 | View the details of a task | Row click → details panel populated from `Tasks.get` |
 | Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, storage updated |
 | Update a task with an empty title | `Tasks.validate` fails → not saved, error "Title is required", task keeps original data |
