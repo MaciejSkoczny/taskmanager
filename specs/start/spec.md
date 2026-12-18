@@ -82,25 +82,30 @@ Single page, two regions plus a details panel.
 ```
 Header: "Task Admin"
 Main:
-  [ Create task form ]   [ Task list ]
-                         [ Task details ]
+  [ Task list  (+ "New task" button) ]   [ Task details ]
+
+  Modal pop up (opened by "New task" or "Edit"):
+    [ Task form ]
 ```
 
-### Create task form
+### Task form pop up (create / edit)
+The task form lives in a modal `<dialog id="task-dialog" aria-labelledby="create-heading">` and is not part of the page layout. A "New task" button in the Tasks panel opens it in create mode (heading "Create task"); focus moves to the Title field. "Esc" or "Cancel" closes it without saving and resets the form.
+
 Fields: Title (text, `maxlength=100`, required), Start date (date, read-only: today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
 - Inline error message under each invalid field; errors cleared on input.
-- On success: form resets, list re-renders, new task is shown as selected in details.
+- On success: the pop up closes, form resets, list re-renders, new task is shown as selected in details.
+- On validation failure the pop up stays open; the story points warning dialog opens on top of it.
 
 - If Story points is empty on submit, nothing is saved and a modal warning dialog (`<dialog role="alertdialog">`, text "Story points are required", "OK" button) is shown in addition to the inline error; closing it focuses the field.
 
 ### Edit task
-The create form is reused in edit mode (no separate page or dialog).
+The same pop up and form are reused in edit mode (no separate page).
 - Each list row has an "Edit" button next to "Delete".
-- Clicking "Edit" sets `editingId`, fills the form with the task's current values, changes the submit button to "Save changes" and shows a "Cancel" button; focus moves to the Title field. The form heading changes to "Edit task".
+- Clicking "Edit" opens the pop up, sets `editingId`, fills the form with the task's current values, changes the submit button to "Save changes" and shows a "Cancel" button; focus moves to the Title field. The form heading changes to "Edit task".
 - Submit → `Tasks.update(editingId, input)`. On validation failure nothing is saved, inline errors are shown (e.g. "Title is required") and the form stays in edit mode with the entered values.
-- On success: edit mode is left, form resets to create mode, list re-renders (re-sorted by `startDate`), the updated task is selected and details are refreshed.
-- "Cancel" leaves edit mode and resets the form without saving.
-- If the task being edited is deleted, edit mode is left and the form is reset.
+- On success: the pop up closes, edit mode is left, form resets to create mode, list re-renders (re-sorted by `startDate`), the updated task is selected and details are refreshed.
+- "Cancel" (or "Esc") closes the pop up, leaves edit mode and resets the form without saving.
+- If the task being edited is deleted, the pop up is closed, edit mode is left and the form is reset.
 - Storage write failures show the same error message as on create.
 
 ### Task list
@@ -120,6 +125,8 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 
 | Feature scenario | Implementation |
 |---|---|
+| Open the task form in a pop up | "New task" button → `task-dialog.showModal()` in create mode, heading "Create task" |
+| Cancel the new task pop up | Cancel → dialog closed, form reset, nothing saved |
 | New task dates default to today | Form prefilled: Start date (read-only) and Due date = today |
 | Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
 | Create a task without story points | `Tasks.validate` fails → not saved, warning dialog "Story points are required" |
@@ -128,6 +135,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | Create a task without a title | `Tasks.validate` fails → not saved, error "Title is required" shown under title field |
 | View the list of tasks | `Tasks.list` rendered in the list region on load and after each change, each row with its story points badge |
 | View the details of a task | Row click → details panel populated from `Tasks.get` |
+| Edit a task in a pop up | "Edit" → `task-dialog` opened with heading "Edit task" and prefilled fields |
 | Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, storage updated |
 | Update a task with an empty title | `Tasks.validate` fails → not saved, error "Title is required", task keeps original data |
 | Cancel updating a task | Cancel → edit mode left, task unchanged |
