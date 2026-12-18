@@ -9,6 +9,12 @@
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
   var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
 
+  function today() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
   function el(tag, className, text) {
     var node = document.createElement(tag);
     if (className) node.className = className;
@@ -114,6 +120,8 @@
     editingId = null;
     form.reset();
     statusSelect.value = window.Tasks.DEFAULT_STATUS;
+    form.elements.startDate.value = today();
+    form.elements.dueDate.value = today();
     showErrors({});
     formError.textContent = '';
     submitBtn.textContent = 'Add task';
@@ -163,7 +171,7 @@
     formError.textContent = '';
     var input = {
       title: form.elements.title.value,
-      startDate: form.elements.startDate.value,
+      startDate: editingId ? form.elements.startDate.value : today(),
       dueDate: form.elements.dueDate.value,
       description: form.elements.description.value,
       status: form.elements.status.value,
@@ -238,6 +246,8 @@
       e.target.removeAttribute('aria-invalid');
     });
 
+    form.elements.startDate.value = today();
+    form.elements.dueDate.value = today();
     render();
   }
 

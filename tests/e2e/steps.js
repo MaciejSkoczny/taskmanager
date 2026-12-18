@@ -32,7 +32,6 @@ async function seed(page, tasks) {
 
 async function fillForm(page, data) {
   await page.getByLabel('Title').fill(data.title ?? '');
-  if (data['start date'] !== undefined) await page.getByLabel('Start date').fill(data['start date']);
   if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
   if (data.status !== undefined) await page.getByLabel('Status').selectOption(data.status);
@@ -51,6 +50,11 @@ async function openEdit(page, title) {
 Given('I am on the task management application', async ({ page }) => {
   await page.goto('/index.html');
   await page.evaluate(() => localStorage.clear());
+  await page.reload();
+});
+
+Given('today is {string}', async ({ page }, date) => {
+  await page.clock.setFixedTime(new Date(`${date}T09:00:00`));
   await page.reload();
 });
 
@@ -80,12 +84,12 @@ When('I create a task with the following data:', async ({ page }, table) => {
 });
 
 When('I create a task with an empty title', async ({ page }) => {
-  await fillForm(page, { title: '', 'start date': '2026-12-10', 'story points': '3' });
+  await fillForm(page, { title: '', 'story points': '3' });
   await submit(page);
 });
 
 When('I create a task with no story points', async ({ page }) => {
-  await fillForm(page, { title: 'Write spec', 'start date': '2026-12-10' });
+  await fillForm(page, { title: 'Write spec' });
   await submit(page);
 });
 
@@ -145,6 +149,15 @@ Then('the task {string} is saved', async ({ page }, title) => {
 
 Then('the task has start date {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details')).toContainText(value);
+});
+
+Then('the start date field shows {string} and is read-only', async ({ page }, value) => {
+  await expect(page.getByLabel('Start date')).toHaveValue(value);
+  await expect(page.getByLabel('Start date')).toHaveAttribute('readonly', '');
+});
+
+Then('the due date field shows {string}', async ({ page }, value) => {
+  await expect(page.getByLabel('Due date')).toHaveValue(value);
 });
 
 Then('the task has due date {string}', async ({ page }, value) => {
