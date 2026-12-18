@@ -122,9 +122,18 @@ When(
 );
 
 // ---- Delete ----
-When('I delete the task {string}', async ({ page }, title) => {
+When('I click delete on the task {string}', async ({ page }, title) => {
   await rowOf(page, title).getByRole('button', { name: `Delete ${title}` }).click();
-  await rowOf(page, title).getByRole('button', { name: `Confirm delete ${title}` }).click();
+});
+
+When('I delete the task {string} and confirm', async ({ page }, title) => {
+  await rowOf(page, title).getByRole('button', { name: `Delete ${title}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+});
+
+When('I delete the task {string} and cancel', async ({ page }, title) => {
+  await rowOf(page, title).getByRole('button', { name: `Delete ${title}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
 });
 
 // ---- Then ----
@@ -208,6 +217,14 @@ Then('I see the status {string}', async ({ page }, value) => {
 
 Then('I see the story points {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details dd').nth(5)).toHaveText(value);
+});
+
+Then('I see the delete confirmation for the task {string}', async ({ page }, title) => {
+  await expect(page.getByRole('alertdialog')).toHaveText(new RegExp(`Delete task "${title}"\\?`));
+});
+
+Then('the task {string} still appears in the task list', async ({ page }, title) => {
+  await expect(rowOf(page, title)).toBeVisible();
 });
 
 Then('the task {string} no longer appears in the task list', async ({ page }, title) => {

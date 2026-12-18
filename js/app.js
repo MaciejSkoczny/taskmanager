@@ -2,7 +2,7 @@
   'use strict';
 
   var selectedId = null;
-  var confirmingId = null;
+  var deletingId = null;
   var editingId = null;
 
   var submitBtn, cancelBtn, formHeading;
@@ -44,28 +44,16 @@
 
       var actions = el('div', 'task-actions');
       actions.addEventListener('click', function (e) { e.stopPropagation(); });
-      if (confirmingId === task.id) {
-        var yes = el('button', 'btn danger small', 'Confirm');
-        yes.type = 'button';
-        yes.setAttribute('aria-label', 'Confirm delete ' + task.title);
-        yes.addEventListener('click', function () { doDelete(task.id); });
-        var no = el('button', 'btn small', 'Cancel');
-        no.type = 'button';
-        no.addEventListener('click', function () { confirmingId = null; renderList(); });
-        actions.appendChild(yes);
-        actions.appendChild(no);
-      } else {
-        var edit = el('button', 'btn small', 'Edit');
-        edit.type = 'button';
-        edit.setAttribute('aria-label', 'Edit ' + task.title);
-        edit.addEventListener('click', function () { startEdit(task.id); });
-        actions.appendChild(edit);
-        var del = el('button', 'btn small', 'Delete');
-        del.type = 'button';
-        del.setAttribute('aria-label', 'Delete ' + task.title);
-        del.addEventListener('click', function () { confirmingId = task.id; renderList(); });
-        actions.appendChild(del);
-      }
+      var edit = el('button', 'btn small', 'Edit');
+      edit.type = 'button';
+      edit.setAttribute('aria-label', 'Edit ' + task.title);
+      edit.addEventListener('click', function () { startEdit(task.id); });
+      actions.appendChild(edit);
+      var del = el('button', 'btn small', 'Delete');
+      del.type = 'button';
+      del.setAttribute('aria-label', 'Delete ' + task.title);
+      del.addEventListener('click', function () { askDelete(task); });
+      actions.appendChild(del);
       li.appendChild(actions);
       listEl.appendChild(li);
     });
@@ -105,13 +93,18 @@
     render();
   }
 
+  function askDelete(task) {
+    deletingId = task.id;
+    document.getElementById('confirm-text').textContent = 'Delete task "' + task.title + '"?';
+    document.getElementById('confirm-dialog').showModal();
+  }
+
   function doDelete(id) {
     try {
       window.Tasks.remove(id);
     } catch (e) {
       alertError(e.message);
     }
-    confirmingId = null;
     if (selectedId === id) selectedId = null;
     if (editingId === id) resetForm();
     render();
@@ -204,6 +197,16 @@
     cancelBtn = document.getElementById('cancel-edit');
     formHeading = document.getElementById('create-heading');
     cancelBtn.addEventListener('click', resetForm);
+    document.getElementById('confirm-delete').addEventListener('click', function () {
+      document.getElementById('confirm-dialog').close();
+      var id = deletingId;
+      deletingId = null;
+      if (id) doDelete(id);
+    });
+    document.getElementById('confirm-cancel').addEventListener('click', function () {
+      deletingId = null;
+      document.getElementById('confirm-dialog').close();
+    });
     document.getElementById('warning-ok').addEventListener('click', function () {
       document.getElementById('warning-dialog').close();
       form.elements.storyPoints.focus();
