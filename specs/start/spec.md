@@ -36,6 +36,7 @@ Task = {
   description: string, // optional, trimmed, max 500 chars
   status: string,      // one of STATUSES
   storyPoints: number  // required, one of STORY_POINTS (tasks stored before this field existed have none)
+  boardOrder: number   // optional, position in its Kanban column (see specs/kanban-view/spec.md)
 }
 
 STATUSES = ["To Do", "In Progress", "Done"]
