@@ -1,0 +1,77 @@
+Feature: Kanban board view
+  As a user
+  I want to see my tasks in columns by status
+  So that I can tell at a glance what is pending, in progress and completed
+
+  Background:
+    Given I am on the task management application
+
+  Scenario: Switch to the board view
+    When I switch to the Board view
+    Then I see the board columns "Pending", "In Progress" and "Completed"
+
+  Scenario: Tasks appear in the column of their status
+    Given the following tasks exist:
+      | title | start date | status      | story points |
+      | Plan  | 2026-12-10 | To Do       | 3            |
+      | Build | 2026-12-11 | In Progress | 5            |
+      | Ship  | 2026-12-12 | Done        | 8            |
+    When I switch to the Board view
+    Then the column "Pending" contains only the tasks "Plan"
+    And the column "In Progress" contains only the tasks "Build"
+    And the column "Completed" contains only the tasks "Ship"
+
+  Scenario: Cards in a column are sorted by start date
+    Given the following tasks exist:
+      | title  | start date | status | story points |
+      | Second | 2026-12-12 | To Do  | 3            |
+      | First  | 2026-12-10 | To Do  | 3            |
+    When I switch to the Board view
+    Then the column "Pending" contains only the tasks "First, Second"
+
+  Scenario: Each column shows how many tasks it has
+    Given the following tasks exist:
+      | title | start date | status | story points |
+      | Plan  | 2026-12-10 | To Do  | 3            |
+      | Draft | 2026-12-11 | To Do  | 2            |
+    When I switch to the Board view
+    Then the column "Pending" shows the count "2"
+    And the column "In Progress" shows the count "0"
+
+  Scenario: An empty column says it has no tasks
+    When I switch to the Board view
+    Then the column "Completed" shows the text "No tasks"
+
+  Scenario: A card shows the due date and story points
+    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "", status "To Do" and story points "8"
+    When I switch to the Board view
+    Then the card "Write spec" shows "Due 2026-12-15"
+    And the card "Write spec" shows "8 pts"
+
+  Scenario: Select a task on the board
+    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "Draft the feature", status "In Progress" and story points "8"
+    When I switch to the Board view
+    And I click the card "Write spec"
+    Then I see the title "Write spec"
+    And I see the description "Draft the feature"
+
+  Scenario: A new task created on the board appears in its column
+    When I switch to the Board view
+    And I create a task with the following data:
+      | title      | due date | description | status      | story points |
+      | Write spec |          |             | In Progress | 3            |
+    Then the column "In Progress" contains only the tasks "Write spec"
+
+  Scenario: Changing the status moves the task to another column
+    Given a task exists with title "Write spec"
+    When I edit the task "Write spec" and change it to:
+      | title      | status | story points |
+      | Write spec | Done   | 3            |
+    And I switch to the Board view
+    Then the column "Completed" contains only the tasks "Write spec"
+    And the column "Pending" shows the count "0"
+
+  Scenario: Switch back to the list view
+    When I switch to the Board view
+    And I switch to the List view
+    Then the task list is shown
