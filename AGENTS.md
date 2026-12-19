@@ -50,6 +50,7 @@ playwright.config.js  # Playwright + playwright-bdd config
 package.json          # dev dependencies and test scripts only
 .github/workflows/e2e.yml                # CI: e2e tests, then deploy to GitHub Pages
 .claude/skills/newfeature-workflow/      # project skill for building new features
+.claude/skills/bugfix-workflow/          # project skill for fixing bugs
 ```
 
 Plain classic scripts loaded with `defer` in this order (no ES modules, so it works
@@ -100,7 +101,9 @@ from `file://`); namespaces exposed on `window`.
 
 - New features: use the `newfeature-workflow` skill (branch, Gherkin, spec, user review, build,
   run, tests). Work on a `feature/<name>` branch, never directly on `main`.
-- Commit only when asked, in three commits: Gherkin, spec, then implementation with tests.
+- Bug fixes: use the `bugfix-workflow` skill (failing test first, root cause, user review,
+  minimal fix). Work on a `fix/<name>` branch or the current non-`main` branch.
+- Commit only when asked; for features, in three commits: Gherkin, spec, then implementation with tests.
   Merge to `main` and push only when asked; a push to `main` deploys if the tests pass.
 - Do not commit secrets (`.env`, credentials files, API tokens such as Figma's).
 - Keep changes small and focused; do not add dependencies or tooling without a reason.
