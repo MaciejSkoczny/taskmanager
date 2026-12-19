@@ -9,9 +9,9 @@ Guidance for AI coding agents working in this repository.
   update and delete tasks.
 - **Specs:** `specs/start/taskadmin.feature` (Gherkin behaviour) and
   `specs/start/spec.md` (technical spec); calendar view: `specs/calendar-view/calendar-view.feature`
-  and `specs/calendar-view/spec.md`; visual design (Figma tokens): `specs/figma-design/`. Read the relevant ones before changing code; keep them in
+  and `specs/calendar-view/spec.md`; Kanban board: `specs/kanban-view/`; visual design (Figma tokens): `specs/figma-design/`. Read the relevant ones before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list and month-calendar views). Covered by Playwright BDD
+- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list, month-calendar and Kanban board views). Covered by Playwright BDD
   e2e tests in a real browser (Chromium).
 
 ## Tech stack
@@ -41,9 +41,10 @@ css/styles.css
 js/storage.js   # localStorage load/save
 js/tasks.js     # validate, create, update, list, get, remove
 js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day)
-js/app.js       # DOM wiring and rendering (list/calendar views, task pop up, dialogs)
+js/app.js       # DOM wiring and rendering (list/calendar/board views, task pop up, dialogs)
 specs/start/            # taskadmin.feature + spec.md (tasks: create, view, update, delete)
 specs/calendar-view/    # calendar-view.feature + spec.md (month calendar view)
+specs/kanban-view/      # kanban-view.feature + spec.md (board with a column per status)
 specs/figma-design/     # figma-design.feature + spec.md (colours, type, radii from the Figma file)
 tests/e2e/steps.js    # Playwright BDD step definitions for all .feature files
 playwright.config.js  # Playwright + playwright-bdd config
@@ -64,13 +65,14 @@ from `file://`); namespaces exposed on `window`.
   `dueDate`: optional (`""` if unset; form defaults to today), `YYYY-MM-DD`, not before `startDate`.
   `storyPoints`: required, one of 1, 2, 3, 5, 8, 13, 21 (Fibonacci); a modal warning shows
   when empty. `description`: optional, max 500.
-- `status`: one of `"To Do"` (default), `"In Progress"`, `"Done"`.
+- `status`: one of `"To Do"` (default), `"In Progress"`, `"Done"`. The board heads the To Do
+  and Done columns "Pending" and "Completed".
 - Storage key `taskadmin.tasks`: JSON array. Invalid/missing data is treated as empty.
 - List sorted by `startDate` ascending.
 
 ## Technical rules
 
-- Scope is create, view, update, delete, plus a read-only month calendar view (List / Calendar
+- Scope is create, view, update, delete, plus read-only month calendar and Kanban board views (List / Calendar / Board
   switcher in the toolbar, shared details panel). Update reuses the create form in edit mode. The form
   lives in a modal `<dialog id="task-dialog">` opened by "New task" / "Edit"; it closes on save,
   Cancel or Esc.

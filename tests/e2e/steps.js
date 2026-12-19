@@ -193,8 +193,45 @@ Then('the list badge of the task {string} is shown with the {string} colour', as
 });
 
 Then('the task list is shown', async ({ page }) => {
-  await expect(page.locator('#task-list')).toBeVisible();
+  await expect(page.locator('#list-panel')).toBeVisible();
   await expect(page.locator('#calendar-panel')).toBeHidden();
+  await expect(page.locator('#board-panel')).toBeHidden();
+});
+
+// ---- Board ----
+function columnOf(page, heading) {
+  return page.locator('#board').getByRole('region', { name: heading, exact: true });
+}
+
+function cardOf(page, title) {
+  return page.locator('#board .card', { has: page.getByText(title, { exact: true }) });
+}
+
+Then('I see the board columns {string}, {string} and {string}', async ({ page }, a, b, c) => {
+  await expect(page.locator('#board h3')).toHaveText([a, b, c]);
+  await expect(page.locator('#board-panel')).toBeVisible();
+  await expect(page.locator('#list-panel')).toBeHidden();
+});
+
+Then('the column {string} contains only the tasks {string}', async ({ page }, heading, titles) => {
+  await expect(columnOf(page, heading).locator('.card .task-title')).toHaveText(titles.split(', '));
+});
+
+Then('the column {string} shows the count {string}', async ({ page }, heading, count) => {
+  await expect(columnOf(page, heading).locator('.board-count')).toHaveText(count);
+});
+
+Then('the column {string} shows the text {string}', async ({ page }, heading, text) => {
+  await expect(columnOf(page, heading).getByText(text, { exact: true })).toBeVisible();
+});
+
+Then('the card {string} shows {string}', async ({ page }, title, text) => {
+  await expect(cardOf(page, title).getByText(text, { exact: true })).toBeVisible();
+});
+
+When('I click the card {string}', async ({ page }, title) => {
+  await cardOf(page, title).click();
+  await expect(cardOf(page, title)).toBeFocused();
 });
 
 // ---- View ----

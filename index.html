@@ -14,6 +14,7 @@
   <nav class="toolbar" aria-label="Views and actions">
     <button type="button" class="btn" id="view-list" aria-pressed="true">List</button>
     <button type="button" class="btn" id="view-calendar" aria-pressed="false">Calendar</button>
+    <button type="button" class="btn" id="view-board" aria-pressed="false">Board</button>
     <button type="button" class="btn primary" id="new-task-btn">New task</button>
   </nav>
 
@@ -39,6 +40,11 @@
         <li><span class="badge in-progress">In Progress</span></li>
         <li><span class="badge done">Done</span></li>
       </ul>
+    </section>
+
+    <section class="panel" id="board-panel" aria-labelledby="board-heading" hidden>
+      <h2 id="board-heading">Board</h2>
+      <div id="board" class="board"></div>
     </section>
 
     <section class="panel" aria-labelledby="details-heading">

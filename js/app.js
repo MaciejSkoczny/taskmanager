@@ -7,6 +7,12 @@
   var currentView = 'list';
   var calYear, calMonth;
 
+  var BOARD_COLUMNS = [
+    { status: 'To Do', heading: 'Pending' },
+    { status: 'In Progress', heading: 'In Progress' },
+    { status: 'Done', heading: 'Completed' }
+  ];
+
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
   var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
@@ -148,8 +154,51 @@
     grid.appendChild(table);
   }
 
+  function renderBoard() {
+    var board = document.getElementById('board');
+    var tasks = window.Tasks.list();
+    board.textContent = '';
+
+    BOARD_COLUMNS.forEach(function (column) {
+      var cls = statusClass(column.status);
+      var inColumn = tasks.filter(function (t) { return t.status === column.status; });
+      var section = el('section', 'board-column');
+      section.setAttribute('data-status', column.status);
+      section.setAttribute('aria-labelledby', 'column-' + cls);
+
+      var head = el('div', 'board-head');
+      var heading = el('h3', 'badge ' + cls, column.heading);
+      heading.id = 'column-' + cls;
+      head.appendChild(heading);
+      var count = el('span', 'board-count', String(inColumn.length));
+      count.setAttribute('aria-label', inColumn.length + (inColumn.length === 1 ? ' task' : ' tasks'));
+      head.appendChild(count);
+      section.appendChild(head);
+
+      if (!inColumn.length) section.appendChild(el('p', 'muted', 'No tasks'));
+      var list = el('ul', 'board-cards');
+      inColumn.forEach(function (task) {
+        var card = el('button', 'card' + (task.id === selectedId ? ' selected' : ''));
+        card.type = 'button';
+        card.setAttribute('data-id', task.id);
+        card.setAttribute('aria-pressed', String(task.id === selectedId));
+        card.appendChild(el('span', 'task-title', task.title));
+        if (task.dueDate) card.appendChild(el('span', 'task-date', 'Due ' + task.dueDate));
+        if (task.storyPoints != null) card.appendChild(el('span', 'badge points', task.storyPoints + ' pts'));
+        card.addEventListener('click', function () {
+          select(task.id);
+          board.querySelector('[data-id="' + CSS.escape(task.id) + '"]').focus();
+        });
+        list.appendChild(el('li')).appendChild(card);
+      });
+      section.appendChild(list);
+      board.appendChild(section);
+    });
+  }
+
   function render() {
     if (currentView === 'calendar') renderCalendar();
+    else if (currentView === 'board') renderBoard();
     else renderList();
     renderDetails();
   }
@@ -158,9 +207,11 @@
     currentView = view;
     document.getElementById('list-panel').hidden = view !== 'list';
     document.getElementById('calendar-panel').hidden = view !== 'calendar';
-    document.getElementById('layout').classList.toggle('wide', view === 'calendar');
+    document.getElementById('board-panel').hidden = view !== 'board';
+    document.getElementById('layout').classList.toggle('wide', view !== 'list');
     document.getElementById('view-list').setAttribute('aria-pressed', String(view === 'list'));
     document.getElementById('view-calendar').setAttribute('aria-pressed', String(view === 'calendar'));
+    document.getElementById('view-board').setAttribute('aria-pressed', String(view === 'board'));
     render();
   }
 
@@ -300,6 +351,7 @@
     goToToday();
     document.getElementById('view-list').addEventListener('click', function () { setView('list'); });
     document.getElementById('view-calendar').addEventListener('click', function () { setView('calendar'); });
+    document.getElementById('view-board').addEventListener('click', function () { setView('board'); });
     document.getElementById('cal-prev').addEventListener('click', function () { shiftMonth(-1); });
     document.getElementById('cal-next').addEventListener('click', function () { shiftMonth(1); });
     document.getElementById('cal-today').addEventListener('click', function () { goToToday(); renderCalendar(); });
