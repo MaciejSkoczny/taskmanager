@@ -19,8 +19,29 @@ Feature: Task administration
   Scenario: New task dates default to today
     Given today is "2026-12-18"
     When I click New task
-    Then the start date field shows "2026-12-18" and is read-only
+    Then the start date field shows "2026-12-18"
     And the due date field shows "2026-12-18"
+
+  Scenario: Create a task with a chosen start date
+    Given today is "2026-12-10"
+    When I create a task with the following data:
+      | title      | start date | due date   | description | status | story points |
+      | Write spec | 2026-12-14 | 2026-12-16 |             | To Do  | 3            |
+    Then the task "Write spec" is saved
+    And the task has start date "2026-12-14"
+    And the task has due date "2026-12-16"
+
+  Scenario: The due date follows a later start date
+    Given today is "2026-12-10"
+    When I click New task
+    And I set the start date to "2026-12-14"
+    Then the due date field shows "2026-12-14"
+
+  Scenario: Create a task with an empty start date
+    When I create a task with an empty start date
+    Then the task is not saved
+    And I see the start date error "Start date is required"
+    And the task pop up stays open
 
   Scenario: Create a task with all fields
     Given today is "2026-12-10"
@@ -101,6 +122,14 @@ Feature: Task administration
     And the task "Write final spec" shows story points "13" in the list
     And the task "Write spec" no longer appears in the task list
     And the task pop up is closed
+
+  Scenario: Change the start date of a task
+    Given a task exists with title "Write spec", start date "2026-12-10", due date "2026-12-15", description "", status "To Do" and story points "3"
+    When I edit the task "Write spec" and change it to:
+      | title      | start date | status | story points |
+      | Write spec | 2026-12-12 | To Do  | 3            |
+    Then the task has start date "2026-12-12"
+    And the task has due date "2026-12-15"
 
   Scenario: Update a task with an empty title
     Given a task exists with title "Write spec"
