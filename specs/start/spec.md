@@ -31,7 +31,7 @@ Scripts are loaded in order at the end of `<body>` with `defer`: `storage.js`, `
 Task = {
   id: string,          // crypto.randomUUID(), fallback Date.now().toString(36) + random
   title: string,       // required, trimmed, 1-100 chars
-  startDate: string,   // "YYYY-MM-DD", required; set automatically to today (local date) on create, unchanged on update
+  startDate: string,   // "YYYY-MM-DD", required; defaults to today (local date) on create, can be changed on create and edit
   dueDate: string,     // "YYYY-MM-DD", optional ("" when not set), must not be before startDate
   description: string, // optional, trimmed, max 500 chars
   status: string,      // one of STATUSES
@@ -93,7 +93,8 @@ Main:
 ### Task form pop up (create / edit)
 The task form lives in a modal `<dialog id="task-dialog" aria-labelledby="create-heading">` and is not part of the page layout. A "New task" button in the toolbar (below the header, shared by the list and calendar views) opens it in create mode (heading "Create task"); focus moves to the Title field. "Esc" or "Cancel" closes it without saving and resets the form.
 
-Fields: Title (text, `maxlength=100`, required), Start date (date, read-only: today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
+Fields: Title (text, `maxlength=100`, required), Start date (date with the browser date picker, required; defaults to today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
+- Changing the start date to later than the due date sets the due date to the new start date. An empty due date stays empty. A due date picked earlier than the start date is still rejected.
 - Inline error message under each invalid field; errors cleared on input.
 - On success: the pop up closes, form resets, list re-renders, new task is shown as selected in details.
 - On validation failure the pop up stays open; the story points warning dialog opens on top of it.
@@ -121,7 +122,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 ### Rendering rules
 - Build DOM with `createElement` / `textContent`. Never use `innerHTML` with user data (prevents XSS).
 - Dates displayed as stored (`YYYY-MM-DD`).
-- "Today" is the browser's local date, formatted `YYYY-MM-DD`. The form (create mode and after every reset) is prefilled with today in Start date and Due date; the start date of a new task is taken from today at submit time, not from the field.
+- "Today" is the browser's local date, formatted `YYYY-MM-DD`. The form (when opened in create mode and after every reset) is prefilled with today in Start date and Due date; the start date saved is the value in the field. Past and future dates are allowed.
 
 ## 6. Scenario mapping
 
@@ -129,7 +130,11 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 |---|---|
 | Open the task form in a pop up | "New task" button → `task-dialog.showModal()` in create mode, heading "Create task" |
 | Cancel the new task pop up | Cancel → dialog closed, form reset, nothing saved |
-| New task dates default to today | Form prefilled: Start date (read-only) and Due date = today |
+| New task dates default to today | Form prefilled: Start date and Due date = today |
+| Create a task with a chosen start date | Submitted start date is the field value |
+| The due date follows a later start date | Change handler on the start date field |
+| Create a task with an empty start date | `Tasks.validate` fails → error "Start date is required" under the field |
+| Change the start date of a task | Edit form → `Tasks.update` |
 | Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
 | Create a task without story points | `Tasks.validate` fails → not saved, warning dialog "Story points are required" |
 | Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
