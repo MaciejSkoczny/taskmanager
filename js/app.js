@@ -409,12 +409,17 @@
     });
   }
 
+  function showDueError(message) {
+    document.getElementById('dueDate-error').textContent = message;
+    if (!message) form.elements.dueDate.removeAttribute('aria-invalid');
+  }
+
   function onSubmit(e) {
     e.preventDefault();
     formError.textContent = '';
     var input = {
       title: form.elements.title.value,
-      startDate: editingId ? form.elements.startDate.value : today(),
+      startDate: form.elements.startDate.value,
       dueDate: form.elements.dueDate.value,
       description: form.elements.description.value,
       status: form.elements.status.value,
@@ -492,6 +497,14 @@
     statusSelect.value = window.Tasks.DEFAULT_STATUS;
 
     form.addEventListener('submit', onSubmit);
+    form.elements.startDate.addEventListener('change', function () {
+      var start = form.elements.startDate.value;
+      var due = form.elements.dueDate;
+      if (start && due.value && due.value < start) {
+        due.value = start;
+        showDueError('');
+      }
+    });
     form.addEventListener('input', function (e) {
       var name = e.target.name;
       if (!name) return;

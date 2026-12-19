@@ -61,7 +61,8 @@ from `file://`); namespaces exposed on `window`.
 
 - Task: `{ id, title, startDate, dueDate, description, status, storyPoints, boardOrder? }`
 - `id`: `crypto.randomUUID()` (fallback to timestamp + random)
-- `title`: required, trimmed, max 100. `startDate`: automatic (today on create, read-only in the form); required, `YYYY-MM-DD`.
+- `title`: required, trimmed, max 100. `startDate`: required, `YYYY-MM-DD`; the form defaults it to today and it can be changed (a later
+  start date pulls an earlier due date along).
   `dueDate`: optional (`""` if unset; form defaults to today), `YYYY-MM-DD`, not before `startDate`.
   `storyPoints`: required, one of 1, 2, 3, 5, 8, 13, 21 (Fibonacci); a modal warning shows
   when empty. `description`: optional, max 500.

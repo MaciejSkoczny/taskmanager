@@ -32,6 +32,7 @@ async function seed(page, tasks) {
 
 async function fillForm(page, data) {
   await page.getByLabel('Title').fill(data.title ?? '');
+  if (data['start date'] !== undefined) await page.getByLabel('Start date').fill(data['start date']);
   if (data['due date'] !== undefined) await page.getByLabel('Due date').fill(data['due date']);
   if (data.description !== undefined) await page.getByLabel('Description').fill(data.description);
   if (data.status !== undefined) await page.getByLabel('Status', { exact: true }).selectOption(data.status);
@@ -345,9 +346,23 @@ Then('the task has start date {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details')).toContainText(value);
 });
 
-Then('the start date field shows {string} and is read-only', async ({ page }, value) => {
+Then('the start date field shows {string}', async ({ page }, value) => {
   await expect(page.getByLabel('Start date')).toHaveValue(value);
-  await expect(page.getByLabel('Start date')).toHaveAttribute('readonly', '');
+  await expect(page.getByLabel('Start date')).toBeEditable();
+});
+
+When('I set the start date to {string}', async ({ page }, value) => {
+  await page.getByLabel('Start date').fill(value);
+});
+
+When('I create a task with an empty start date', async ({ page }) => {
+  await openNew(page);
+  await fillForm(page, { title: 'Write spec', 'start date': '', 'story points': '3' });
+  await submit(page);
+});
+
+Then('I see the start date error {string}', async ({ page }, message) => {
+  await expect(page.locator('#startDate-error')).toHaveText(message);
 });
 
 Then('the due date field shows {string}', async ({ page }, value) => {
