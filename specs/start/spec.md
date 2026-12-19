@@ -82,7 +82,7 @@ Single page, two regions plus a details panel.
 ```
 Header: "Task Admin"
 Main:
-  Toolbar: [ List | Calendar ]  [ New task ]   (see specs/calendar-view/spec.md)
+  Toolbar: [ List | Calendar | Board ]  [ New task ]   (see the calendar-view and kanban-view specs)
   [ Task list ]   [ Task details ]
 
   Modal pop up (opened by "New task" or "Edit"):

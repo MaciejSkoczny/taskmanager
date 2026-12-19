@@ -45,7 +45,7 @@ A task occupies every day from `startDate` through `dueDate` inclusive. A task w
 
 ```
 Header: "Task Admin"
-Toolbar: [ List | Calendar ]   [ New task ]
+Toolbar: [ List | Calendar | Board ]   [ New task ]   (Board: specs/kanban-view/spec.md)
 Main (list view):      [ Task list ]      [ Task details ]
 Main (calendar view):  [ Calendar month ] [ Task details ]
 ```
