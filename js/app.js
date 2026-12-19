@@ -13,6 +13,8 @@
     { status: 'Done', heading: 'Completed' }
   ];
 
+  var DRAG_TYPE = 'application/x-task-id';
+
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
   var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
@@ -154,17 +156,107 @@
     grid.appendChild(table);
   }
 
+  function focusCard(id) {
+    var card = document.querySelector('#board [data-id="' + CSS.escape(id) + '"]');
+    if (card) card.focus();
+  }
+
+  function announce(message) {
+    document.getElementById('board-status').textContent = message;
+  }
+
+  function moveTask(id, status, index) {
+    try {
+      if (!window.Tasks.move(id, status, index)) return;
+    } catch (e) {
+      announce(e.message);
+      return;
+    }
+    render();
+    var column = BOARD_COLUMNS.filter(function (c) { return c.status === status; })[0];
+    var cards = window.Tasks.column(status);
+    var position = cards.map(function (t) { return t.id; }).indexOf(id);
+    announce(cards[position].title + ' moved to ' + column.heading + ', position ' + (position + 1) + ' of ' + cards.length);
+  }
+
+  function clearDropMarks() {
+    document.querySelectorAll('#board .drop-before, #board .drop-end').forEach(function (node) {
+      node.classList.remove('drop-before', 'drop-end');
+    });
+  }
+
+  // Where a card dropped at height y would land, ignoring the dragged card itself.
+  function dropTarget(section, y, draggedId) {
+    var cards = Array.prototype.filter.call(section.querySelectorAll('.card'), function (c) {
+      return c.getAttribute('data-id') !== draggedId;
+    });
+    var atEnd = { index: cards.length, card: null };
+    if (!cards.length) return atEnd;
+    if (y < cards[0].getBoundingClientRect().top || y > cards[cards.length - 1].getBoundingClientRect().bottom) return atEnd;
+    for (var i = 0; i < cards.length; i++) {
+      var box = cards[i].getBoundingClientRect();
+      if (y < box.top + box.height / 2) return { index: i, card: cards[i] };
+    }
+    return atEnd;
+  }
+
+  function addDropHandlers(section, status) {
+    function draggedId() {
+      var dragged = document.querySelector('#board .card.dragging');
+      return dragged ? dragged.getAttribute('data-id') : null;
+    }
+    section.addEventListener('dragover', function (e) {
+      if (e.dataTransfer.types.indexOf(DRAG_TYPE) === -1) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      clearDropMarks();
+      var target = dropTarget(section, e.clientY, draggedId());
+      if (target.card) target.card.classList.add('drop-before');
+      else section.classList.add('drop-end');
+    });
+    section.addEventListener('dragleave', function (e) {
+      if (!section.contains(e.relatedTarget)) clearDropMarks();
+    });
+    section.addEventListener('drop', function (e) {
+      var id = e.dataTransfer.getData(DRAG_TYPE);
+      if (!id) return;
+      e.preventDefault();
+      clearDropMarks();
+      moveTask(id, status, dropTarget(section, e.clientY, id).index);
+    });
+  }
+
+  function onCardKey(e, task) {
+    if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    var columnIndex = BOARD_COLUMNS.map(function (c) { return c.status; }).indexOf(task.status);
+    var position = window.Tasks.column(task.status).map(function (t) { return t.id; }).indexOf(task.id);
+    var status = task.status;
+    var index = position;
+    if (e.key === 'ArrowUp') index = position - 1;
+    else if (e.key === 'ArrowDown') index = position + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      var next = BOARD_COLUMNS[columnIndex + (e.key === 'ArrowLeft' ? -1 : 1)];
+      if (!next) { e.preventDefault(); return; }
+      status = next.status;
+      index = window.Tasks.column(status).length;
+    } else return;
+    e.preventDefault();
+    if (index < 0) return;
+    moveTask(task.id, status, index);
+    focusCard(task.id);
+  }
+
   function renderBoard() {
     var board = document.getElementById('board');
-    var tasks = window.Tasks.list();
     board.textContent = '';
 
     BOARD_COLUMNS.forEach(function (column) {
       var cls = statusClass(column.status);
-      var inColumn = tasks.filter(function (t) { return t.status === column.status; });
+      var inColumn = window.Tasks.column(column.status);
       var section = el('section', 'board-column');
       section.setAttribute('data-status', column.status);
       section.setAttribute('aria-labelledby', 'column-' + cls);
+      addDropHandlers(section, column.status);
 
       var head = el('div', 'board-head');
       var heading = el('h3', 'badge ' + cls, column.heading);
@@ -187,8 +279,20 @@
         if (task.storyPoints != null) card.appendChild(el('span', 'badge points', task.storyPoints + ' pts'));
         card.addEventListener('click', function () {
           select(task.id);
-          board.querySelector('[data-id="' + CSS.escape(task.id) + '"]').focus();
+          focusCard(task.id);
         });
+        card.draggable = true;
+        card.setAttribute('aria-describedby', 'board-hint');
+        card.addEventListener('dragstart', function (e) {
+          e.dataTransfer.setData(DRAG_TYPE, task.id);
+          e.dataTransfer.effectAllowed = 'move';
+          card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', function () {
+          card.classList.remove('dragging');
+          clearDropMarks();
+        });
+        card.addEventListener('keydown', function (e) { onCardKey(e, task); });
         list.appendChild(el('li')).appendChild(card);
       });
       section.appendChild(list);
@@ -394,6 +498,11 @@
       var msg = document.getElementById(name + '-error');
       if (msg) msg.textContent = '';
       e.target.removeAttribute('aria-invalid');
+    });
+
+    window.addEventListener('storage', function (e) {
+      // key is null when another tab clears the whole storage.
+      if (e.key === null || e.key === window.Storage_.KEY) render();
     });
 
     form.elements.startDate.value = today();

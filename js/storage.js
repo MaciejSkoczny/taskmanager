@@ -22,5 +22,5 @@
     }
   }
 
-  window.Storage_ = { load: load, save: save };
+  window.Storage_ = { KEY: KEY, load: load, save: save };
 })();

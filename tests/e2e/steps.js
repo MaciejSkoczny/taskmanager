@@ -234,6 +234,42 @@ When('I click the card {string}', async ({ page }, title) => {
   await expect(cardOf(page, title)).toBeFocused();
 });
 
+// ---- Board: drag and drop ----
+When(/^I drag the card (.+) above the card (.+)$/, async ({ page }, title, other) => {
+  await cardOf(page, title).dragTo(cardOf(page, other), { targetPosition: { x: 20, y: 5 } });
+});
+
+// The column heading is not between cards, so dropping there means the bottom.
+When(/^I drag the card (.+) to the column (.+)$/, async ({ page }, title, heading) => {
+  await cardOf(page, title).dragTo(columnOf(page, heading).locator('h3'));
+});
+
+When(/^I drag the card (.+) outside the columns$/, async ({ page }, title) => {
+  await cardOf(page, title).dragTo(page.locator('#board-heading'));
+});
+
+When(/^I press (\S+) on the card (.+)$/, async ({ page }, key, title) => {
+  await cardOf(page, title).press(key);
+  await expect(cardOf(page, title)).toBeFocused();
+});
+
+When('I reload the page', async ({ page }) => {
+  await page.reload();
+});
+
+const secondTabs = new WeakMap();
+
+Given('the application is also open in a second browser tab on the Board view', async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/index.html');
+  await other.getByRole('button', { name: 'Board', exact: true }).click();
+  secondTabs.set(page, other);
+});
+
+Then('in the second tab the column {string} contains only the tasks {string}', async ({ page }, heading, titles) => {
+  await expect(columnOf(secondTabs.get(page), heading).locator('.card .task-title')).toHaveText(titles.split(', '));
+});
+
 // ---- View ----
 When('I open the task list', async ({ page }) => {
   await expect(page.locator('#task-list')).toBeVisible();

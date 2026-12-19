@@ -89,6 +89,7 @@
     task.startDate = v.startDate;
     task.dueDate = v.dueDate;
     task.description = v.description;
+    if (task.status !== v.status) delete task.boardOrder;
     task.status = v.status;
     task.storyPoints = Number(v.storyPoints);
     window.Storage_.save(tasks);
@@ -104,6 +105,36 @@
         return a.i - b.i;
       })
       .map(function (x) { return x.t; });
+  }
+
+  // Board order: hand-placed cards first, then the rest by start date.
+  function column(status) {
+    function rank(t) { return typeof t.boardOrder === 'number' ? t.boardOrder : Infinity; }
+    return list()
+      .filter(function (t) { return t.status === status; })
+      .sort(function (a, b) {
+        var x = rank(a), y = rank(b);
+        return x === y ? 0 : (x < y ? -1 : 1);
+      });
+  }
+
+  // index is the position among the other cards of the target column.
+  // Returns false when nothing would change, so an untouched column stays sorted by date.
+  function move(id, status, index) {
+    var task = get(id);
+    if (!task || STATUSES.indexOf(status) === -1) return false;
+    var before = column(status).map(function (t) { return t.id; });
+    var ids = before.filter(function (x) { return x !== id; });
+    ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
+    if (task.status === status && ids.join() === before.join()) return false;
+    var tasks = window.Storage_.load();
+    tasks.forEach(function (t) {
+      if (t.id === id) t.status = status;
+      var position = ids.indexOf(t.id);
+      if (position !== -1) t.boardOrder = position;
+    });
+    window.Storage_.save(tasks);
+    return true;
   }
 
   function get(id) {
@@ -126,6 +157,8 @@
     create: create,
     update: update,
     list: list,
+    column: column,
+    move: move,
     get: get,
     remove: remove
   };

@@ -11,7 +11,7 @@ Guidance for AI coding agents working in this repository.
   `specs/start/spec.md` (technical spec); calendar view: `specs/calendar-view/calendar-view.feature`
   and `specs/calendar-view/spec.md`; Kanban board: `specs/kanban-view/`; visual design (Figma tokens): `specs/figma-design/`. Read the relevant ones before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list, month-calendar and Kanban board views). Covered by Playwright BDD
+- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list, month-calendar and Kanban board views; board cards can be dragged to reorder or change status). Covered by Playwright BDD
   e2e tests in a real browser (Chromium).
 
 ## Tech stack
@@ -39,7 +39,7 @@ Guidance for AI coding agents working in this repository.
 index.html
 css/styles.css
 js/storage.js   # localStorage load/save
-js/tasks.js     # validate, create, update, list, get, remove
+js/tasks.js     # validate, create, update, list, column, move, get, remove
 js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day)
 js/app.js       # DOM wiring and rendering (list/calendar/board views, task pop up, dialogs)
 specs/start/            # taskadmin.feature + spec.md (tasks: create, view, update, delete)
@@ -59,7 +59,7 @@ from `file://`); namespaces exposed on `window`.
 
 ## Data model
 
-- Task: `{ id, title, startDate, dueDate, description, status, storyPoints }`
+- Task: `{ id, title, startDate, dueDate, description, status, storyPoints, boardOrder? }`
 - `id`: `crypto.randomUUID()` (fallback to timestamp + random)
 - `title`: required, trimmed, max 100. `startDate`: automatic (today on create, read-only in the form); required, `YYYY-MM-DD`.
   `dueDate`: optional (`""` if unset; form defaults to today), `YYYY-MM-DD`, not before `startDate`.
@@ -67,15 +67,19 @@ from `file://`); namespaces exposed on `window`.
   when empty. `description`: optional, max 500.
 - `status`: one of `"To Do"` (default), `"In Progress"`, `"Done"`. The board heads the To Do
   and Done columns "Pending" and "Completed".
+- `boardOrder`: optional position in the board column, set by `Tasks.move`; removed when the
+  status is changed in the form. Unordered tasks follow ordered ones, by start date.
 - Storage key `taskadmin.tasks`: JSON array. Invalid/missing data is treated as empty.
 - List sorted by `startDate` ascending.
 
 ## Technical rules
 
-- Scope is create, view, update, delete, plus read-only month calendar and Kanban board views (List / Calendar / Board
+- Scope is create, view, update, delete, plus a read-only month calendar view and a Kanban board view (drag and drop or Shift+arrows to
+  move cards) (List / Calendar / Board
   switcher in the toolbar, shared details panel). Update reuses the create form in edit mode. The form
   lives in a modal `<dialog id="task-dialog">` opened by "New task" / "Edit"; it closes on save,
   Cancel or Esc.
+- A `storage` event listener re-renders so other open browser tabs stay up to date.
 - When changing behaviour, update the `.feature` file and `tests/e2e/steps.js` together; all
   scenarios must pass.
 - Render with `createElement`/`textContent`; never `innerHTML` with user data (XSS).
