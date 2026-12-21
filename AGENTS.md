@@ -19,7 +19,7 @@ Guidance for AI coding agents working in this repository.
 - Front end: HTML5, CSS3, Vanilla JavaScript. No framework, no build step, no CDNs.
 - Back end: Node.js (ESM) + Express 5 + `pg`, PostgreSQL. One server (`server/`) serves the API under
   `/api` (OpenAPI 3 description in `server/openapi.yaml`, served at `/api/openapi.yaml`) and the static
-  files (`index.html`, `css/`, `js/` only).
+  files (`index.html`, `css/`, `js/` and `docs/api.html` only).
 - Persistence: PostgreSQL only; the browser stores nothing (no `localStorage`). Config: `DATABASE_URL`
   (default `postgres://postgres:postgres@localhost:5432/taskmanager`), `PORT` (default 3000). The
   `tasks` table is created at startup.
@@ -49,6 +49,7 @@ specs/calendar-view/    # calendar-view.feature + spec.md (month calendar view)
 specs/kanban-view/      # kanban-view.feature + spec.md (board with a column per status)
 specs/figma-design/     # figma-design.feature + spec.md (colours, type, radii from the Figma file)
 specs/rest-api/         # rest-api.feature + spec.md (REST API, OpenAPI, PostgreSQL)
+docs/api.html          # API documentation (HTML, served at /docs/api.html); docs/api.md is the Markdown copy
 server/                 # index.js, app.js, routes.js, tasks-repo.js, db.js, validation.js, openapi.yaml
 tests/e2e/steps.js    # Playwright BDD step definitions for all .feature files
 playwright.config.js  # Playwright + playwright-bdd config

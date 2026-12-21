@@ -6,7 +6,7 @@ Source behaviour: `specs/rest-api/rest-api.feature`
 
 A Node.js + Express server that (a) serves the static web site and (b) exposes a REST API for tasks, described with an **OpenAPI 3.0** document. Tasks are stored in **PostgreSQL**. **The web app no longer uses `localStorage`**: it reads and writes tasks only through the API.
 
-- One process, one port: `/api/*` is the API; everything else is the static site (`index.html`, `css/`, `js/`).
+- One process, one port: `/api/*` is the API; everything else is the static site (`index.html`, `css/`, `js/`, plus the API documentation at `/docs/api.html`).
 - Existing browser data in `localStorage` (`taskadmin.tasks`) is **not migrated** and is ignored.
 - Out of scope: authentication, pagination, filtering, Swagger UI, schema migrations beyond "create if missing", live push (WebSocket/SSE).
 - **Hosting:** GitHub Pages can only host static files, so the app can no longer be deployed there. The `deploy` job in `.github/workflows/e2e.yml` and the live-site notes in `AGENTS.md` are removed; the `e2e` job stays. Where to host the Node server and database is not decided here.
@@ -33,7 +33,7 @@ server/
 └── openapi.yaml    # OpenAPI 3.0 description, served at /api/openapi.yaml
 ```
 
-Static files: only `index.html`, `css/` and `js/` are exposed (explicit routes), never `server/`, `node_modules/` or `specs/`.
+Static files: only `index.html`, `css/`, `js/` and `docs/api.html` (the API documentation, `GET /docs/api.html`) are exposed (explicit routes), never `server/`, `node_modules/` or `specs/`.
 
 ## 4. Data model
 

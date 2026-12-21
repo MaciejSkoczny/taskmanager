@@ -11,6 +11,7 @@ export function createApp() {
 
   // Static site: only these files, never server/, specs/ or node_modules/.
   app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(root, 'index.html')));
+  app.get('/docs/api.html', (req, res) => res.sendFile(path.join(root, 'docs', 'api.html')));
   app.use('/css', express.static(path.join(root, 'css')));
   app.use('/js', express.static(path.join(root, 'js')));
 

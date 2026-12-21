@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task manager REST API</title>
+<meta name="claude:search" content="Reference documentation for a task manager REST API. Lists the endpoints for creating, reading, updating, deleting and moving tasks, with the task fields, curl examples and error responses. A single scrolling page with a contents sidebar and dark code blocks, in the style of Swagger or OpenAPI docs.">
+
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f5f6fa;
+    --text: #1d2130;
+    --muted: #4a5068;
+    --border: #d5d8e3;
+    --accent: #3a4fd1;
+    --code-bg: #1d2130;
+    --code-text: #eef0f8;
+    --get: #0b6b3a;
+    --post: #1f4fb8;
+    --put: #8a5300;
+    --delete: #a3202e;
+    --font: "Lexend Deca", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--text); background: var(--bg); line-height: 1.6; }
+  .layout { display: flex; max-width: 1180px; margin: 0 auto; }
+  nav { width: 240px; flex: none; padding: 2rem 1rem; position: sticky; top: 0; align-self: flex-start; max-height: 100vh; overflow-y: auto; }
+  nav h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .5rem; }
+  nav ul { list-style: none; margin: 0; padding: 0; }
+  nav a { display: block; padding: .25rem .5rem; color: var(--text); text-decoration: none; border-radius: 6px; font-size: .92rem; }
+  nav a:hover, nav a:focus-visible { background: var(--surface); color: var(--accent); }
+  main { flex: 1; min-width: 0; padding: 2rem 1.5rem 4rem; }
+  h1 { margin-top: 0; font-size: 2rem; }
+  h2 { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 1.4rem; }
+  h3 { margin-top: 1.5rem; font-size: 1.05rem; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  code { font-family: var(--mono); font-size: .88em; background: var(--surface); padding: .1em .35em; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-text); padding: 1rem; border-radius: 8px; overflow-x: auto; margin: .75rem 0; }
+  pre code { background: none; padding: 0; color: inherit; font-size: .85rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .92rem; display: block; overflow-x: auto; }
+  th, td { text-align: left; padding: .5rem .75rem; border: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface); }
+  .method { display: inline-block; min-width: 4.5rem; text-align: center; font-family: var(--mono); font-weight: 700; font-size: .8rem; padding: .15rem .5rem; border-radius: 4px; color: #fff; }
+  .m-get { background: var(--get); }
+  .m-post { background: var(--post); }
+  .m-put { background: var(--put); }
+  .m-delete { background: var(--delete); }
+  .endpoint { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin: .5rem 0; }
+  .endpoint code { font-size: 1rem; background: transparent; padding: 0; }
+  .lede { color: var(--muted); font-size: 1.05rem; }
+  .meta { list-style: none; padding: 0; }
+  .meta li { padding: .2rem 0; }
+  @media (max-width: 767px) {
+    .layout { display: block; }
+    nav { position: static; width: auto; max-height: none; padding: 1rem 1.5rem 0; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .25rem; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav aria-label="Sections">
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#endpoints">Endpoints</a></li>
+    <li><a href="#task">The Task object</a></li>
+    <li><a href="#list">List tasks</a></li>
+    <li><a href="#create">Create a task</a></li>
+    <li><a href="#get">Get a task</a></li>
+    <li><a href="#update">Update a task</a></li>
+    <li><a href="#delete">Delete a task</a></li>
+    <li><a href="#move">Move a task</a></li>
+    <li><a href="#errors">Errors</a></li>
+    <li><a href="#running">Running the API</a></li>
+  </ul>
+</nav>
+<main>
+<h1>Task manager REST API</h1>
+<p class="lede">Create, read, update and delete tasks, and move them on the Kanban board. Tasks are stored in PostgreSQL. The API is served by the same Node/Express server as the web site.</p>
+
+<section id="overview">
+<h2>Overview</h2>
+<ul class="meta">
+  <li><strong>Base URL:</strong> <code>http://localhost:3000/api</code> (port set by <code>PORT</code>)</li>
+  <li><strong>Format:</strong> JSON requests and responses (<code>Content-Type: application/json</code>)</li>
+  <li><strong>Authentication:</strong> none</li>
+  <li><strong>Machine-readable description:</strong> <a href="http://localhost:3000/api/openapi.yaml"><code>GET /api/openapi.yaml</code></a> (OpenAPI 3.0.3, source <code>server/openapi.yaml</code>)</li>
+</ul>
+</section>
+
+<section id="endpoints">
+<h2>Endpoints</h2>
+<table>
+  <thead><tr><th>Method</th><th>Path</th><th>Description</th><th>Success</th></tr></thead>
+  <tbody>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/api/tasks</code></td><td>List all tasks</td><td>200</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/api/tasks</code></td><td>Create a task</td><td>201</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/api/tasks/{id}</code></td><td>Get one task</td><td>200</td></tr>
+    <tr><td><span class="method m-put">PUT</span></td><td><code>/api/tasks/{id}</code></td><td>Replace the editable fields of a task</td><td>200</td></tr>
+    <tr><td><span class="method m-delete">DELETE</span></td><td><code>/api/tasks/{id}</code></td><td>Delete a task</td><td>204</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/api/tasks/{id}/move</code></td><td>Move a task to a status and position on the board</td><td>200</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/api/openapi.yaml</code></td><td>The OpenAPI description</td><td>200</td></tr>
+  </tbody>
+</table>
+<p><code>{id}</code> is a UUID. An id that is not a UUID gets the same <code>404</code> as an unknown task.</p>
+</section>
+
+<section id="task">
+<h2>The Task object</h2>
+<pre><code>{
+  "id": "4560152f-85a7-4029-9bab-f4ae6ecaf9e8",
+  "title": "Write spec",
+  "startDate": "2026-12-14",
+  "dueDate": "2026-12-16",
+  "description": "",
+  "status": "To Do",
+  "storyPoints": 5,
+  "boardOrder": 0
+}</code></pre>
+<table>
+  <thead><tr><th>Field</th><th>Type</th><th>Required on input</th><th>Rules</th></tr></thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>string (UUID)</td><td>no, read-only</td><td>Generated by PostgreSQL</td></tr>
+    <tr><td><code>title</code></td><td>string</td><td>yes</td><td>Trimmed, 1 to 100 characters</td></tr>
+    <tr><td><code>startDate</code></td><td>string</td><td>yes</td><td>A real calendar date, <code>YYYY-MM-DD</code></td></tr>
+    <tr><td><code>dueDate</code></td><td>string</td><td>no</td><td>A real date, not before <code>startDate</code>; <code>""</code> means none (always present in responses)</td></tr>
+    <tr><td><code>description</code></td><td>string</td><td>no</td><td>Trimmed, at most 500 characters (always present in responses)</td></tr>
+    <tr><td><code>status</code></td><td>string</td><td>no</td><td><code>"To Do"</code> (default), <code>"In Progress"</code> or <code>"Done"</code></td></tr>
+    <tr><td><code>storyPoints</code></td><td>integer</td><td>yes</td><td>One of 1, 2, 3, 5, 8, 13, 21</td></tr>
+    <tr><td><code>boardOrder</code></td><td>integer</td><td>no, read-only</td><td>Position in its board column. Appears only after the task has been placed with <code>/move</code></td></tr>
+  </tbody>
+</table>
+<ul>
+  <li>The board shows <code>To Do</code> as "Pending" and <code>Done</code> as "Completed". The API always uses the names above.</li>
+  <li>Strings are trimmed before validation.</li>
+  <li><code>PUT</code> replaces all editable fields, so send the whole task, not only what changed. Omitting <code>status</code> resets it to <code>"To Do"</code>.</li>
+  <li>Tasks are listed by <code>startDate</code> ascending, ties by creation order.</li>
+</ul>
+</section>
+
+<section id="list">
+<h2>List tasks</h2>
+<div class="endpoint"><span class="method m-get">GET</span><code>/api/tasks</code></div>
+<pre><code>curl http://localhost:3000/api/tasks</code></pre>
+<p><strong>200</strong> returns an array of tasks (empty if there are none).</p>
+</section>
+
+<section id="create">
+<h2>Create a task</h2>
+<div class="endpoint"><span class="method m-post">POST</span><code>/api/tasks</code></div>
+<pre><code>curl -i -X POST http://localhost:3000/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","storyPoints":5}'</code></pre>
+<p><strong>201 Created</strong> with a <code>Location: /api/tasks/{id}</code> header and the new task:</p>
+<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"To Do","storyPoints":5}</code></pre>
+<p><strong>400</strong> if validation fails (see <a href="#errors">Errors</a>).</p>
+</section>
+
+<section id="get">
+<h2>Get a task</h2>
+<div class="endpoint"><span class="method m-get">GET</span><code>/api/tasks/{id}</code></div>
+<pre><code>curl http://localhost:3000/api/tasks/4560152f-85a7-4029-9bab-f4ae6ecaf9e8</code></pre>
+<p><strong>200</strong> returns the task. <strong>404</strong> if it does not exist.</p>
+</section>
+
+<section id="update">
+<h2>Update a task</h2>
+<div class="endpoint"><span class="method m-put">PUT</span><code>/api/tasks/{id}</code></div>
+<pre><code>curl -X PUT http://localhost:3000/api/tasks/4560152f-85a7-4029-9bab-f4ae6ecaf9e8 \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Write spec","startDate":"2026-12-14","status":"Done","storyPoints":5}'</code></pre>
+<p>The body is the same as for create. <strong>200</strong> returns the updated task. <strong>400</strong> if validation fails, <strong>404</strong> if the task does not exist.</p>
+<p>If the update changes the task's <code>status</code>, its <code>boardOrder</code> is removed, so it falls back to the default order (ordered tasks first, then the rest by start date). Otherwise <code>boardOrder</code> is kept.</p>
+</section>
+
+<section id="delete">
+<h2>Delete a task</h2>
+<div class="endpoint"><span class="method m-delete">DELETE</span><code>/api/tasks/{id}</code></div>
+<pre><code>curl -X DELETE http://localhost:3000/api/tasks/4560152f-85a7-4029-9bab-f4ae6ecaf9e8</code></pre>
+<p><strong>204</strong> with no body. <strong>404</strong> if the task does not exist.</p>
+</section>
+
+<section id="move">
+<h2>Move a task on the board</h2>
+<div class="endpoint"><span class="method m-post">POST</span><code>/api/tasks/{id}/move</code></div>
+<p>Sets the task's status and its position among the tasks of that status.</p>
+<table>
+  <thead><tr><th>Field</th><th>Type</th><th>Rules</th></tr></thead>
+  <tbody>
+    <tr><td><code>status</code></td><td>string</td><td>Required, one of the three statuses</td></tr>
+    <tr><td><code>index</code></td><td>integer</td><td>Required, zero-based position in the target column; clamped to the column's size</td></tr>
+  </tbody>
+</table>
+<pre><code>curl -X POST http://localhost:3000/api/tasks/4560152f-85a7-4029-9bab-f4ae6ecaf9e8/move \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"In Progress","index":0}'</code></pre>
+<p><strong>200</strong> returns the moved task, now with <code>boardOrder</code>:</p>
+<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"In Progress","storyPoints":5,"boardOrder":0}</code></pre>
+<p><strong>400</strong> if <code>status</code> or <code>index</code> is invalid, <strong>404</strong> if the task does not exist.</p>
+</section>
+
+<section id="errors">
+<h2>Errors</h2>
+<p>Errors are JSON with an <code>error</code> message. Validation errors add an <code>errors</code> object with one message per field.</p>
+<table>
+  <thead><tr><th>Status</th><th>Meaning</th><th>Example body</th></tr></thead>
+  <tbody>
+    <tr><td>400</td><td>Validation failed</td><td><code>{"error":"Validation failed","errors":{"title":"Title is required","storyPoints":"Story points must be one of 1, 2, 3, 5, 8, 13, 21"}}</code></td></tr>
+    <tr><td>400</td><td>Body is not valid JSON</td><td><code>{"error":"Malformed JSON"}</code></td></tr>
+    <tr><td>404</td><td>No task with that id</td><td><code>{"error":"Task not found"}</code></td></tr>
+    <tr><td>500</td><td>Unexpected server error</td><td><code>{"error":"Internal error"}</code></td></tr>
+    <tr><td>503</td><td>The database cannot be reached</td><td><code>{"error":"Database unavailable"}</code></td></tr>
+  </tbody>
+</table>
+<h3>Validation messages</h3>
+<table>
+  <thead><tr><th>Field</th><th>Messages</th></tr></thead>
+  <tbody>
+    <tr><td><code>title</code></td><td>Title is required; Title must be at most 100 characters</td></tr>
+    <tr><td><code>startDate</code></td><td>Start date is required; Start date must be a valid date</td></tr>
+    <tr><td><code>dueDate</code></td><td>Due date must be a valid date; Due date must not be before the start date</td></tr>
+    <tr><td><code>status</code></td><td>Status is not valid</td></tr>
+    <tr><td><code>storyPoints</code></td><td>Story points are required; Story points must be one of 1, 2, 3, 5, 8, 13, 21</td></tr>
+    <tr><td><code>description</code></td><td>Description must be at most 500 characters</td></tr>
+    <tr><td><code>index</code> (move)</td><td>Index must be an integer</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section id="running">
+<h2>Running the API</h2>
+<pre><code>docker run -d --name taskmanager-pg -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=taskmanager postgres:16
+npm install
+npm start        # http://localhost:3000</code></pre>
+<p>Configuration: <code>DATABASE_URL</code> (default <code>postgres://postgres:postgres@localhost:5432/taskmanager</code>) and <code>PORT</code> (default 3000). The <code>tasks</code> table is created at startup.</p>
+<p>The authoritative sources are <code>server/openapi.yaml</code> (contract), <code>server/routes.js</code> (endpoints) and <code>server/validation.js</code> (rules). Update this page whenever they change.</p>
+</section>
+</main>
+</div>
+</body>
+</html>
