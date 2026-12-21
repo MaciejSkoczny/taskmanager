@@ -1,9 +1,23 @@
 import { expect } from '@playwright/test';
 import { test as base, createBdd } from 'playwright-bdd';
+import { parse as parseYaml } from 'yaml';
 
-const STORAGE_KEY = 'taskadmin.tasks';
+// ctx keeps what the API steps need to remember within one scenario.
+export const test = base.extend({
+  // eslint-disable-next-line no-empty-pattern
+  ctx: async ({}, use) => {
+    await use({ response: null, body: null, ids: {}, created: {} });
+  },
+});
 
-export const test = base;
+async function apiTasks(request) {
+  const res = await request.get('/api/tasks');
+  return res.json();
+}
+
+async function clearTasks(request) {
+  for (const t of await apiTasks(request)) await request.delete(`/api/tasks/${t.id}`);
+}
 
 const { Given, When, Then } = createBdd(test);
 
@@ -13,20 +27,21 @@ function rowOf(page, title) {
   });
 }
 
-async function seed(page, tasks) {
-  const data = tasks.map((t, i) => ({
-    id: `seed-${i}`,
-    title: t.title,
-    startDate: t.startDate || '2026-12-10',
-    dueDate: t.dueDate || '',
-    description: t.description || '',
-    status: t.status || 'To Do',
-    storyPoints: t.storyPoints ? Number(t.storyPoints) : 3,
-  }));
-  await page.evaluate(
-    ([key, value]) => localStorage.setItem(key, JSON.stringify(value)),
-    [STORAGE_KEY, data],
-  );
+async function seed(page, request, tasks) {
+  // Created one after the other, so the creation order is the order given.
+  for (const t of tasks) {
+    const res = await request.post('/api/tasks', {
+      data: {
+        title: t.title,
+        startDate: t.startDate || '2026-12-10',
+        dueDate: t.dueDate || '',
+        description: t.description || '',
+        status: t.status || 'To Do',
+        storyPoints: t.storyPoints ? Number(t.storyPoints) : 3,
+      },
+    });
+    expect(res.status()).toBe(201);
+  }
   await page.reload();
 }
 
@@ -52,10 +67,9 @@ async function openEdit(page, title) {
 }
 
 // ---- Background ----
-Given('I am on the task management application', async ({ page }) => {
+Given('I am on the task management application', async ({ page, request }) => {
+  await clearTasks(request);
   await page.goto('/index.html');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
 });
 
 Given('today is {string}', async ({ page }, date) => {
@@ -64,20 +78,20 @@ Given('today is {string}', async ({ page }, date) => {
 });
 
 // ---- Given: data setup ----
-Given('the following tasks exist:', async ({ page }, table) => {
-  await seed(page, table.hashes().map((r) => ({
+Given('the following tasks exist:', async ({ page, request }, table) => {
+  await seed(page, request, table.hashes().map((r) => ({
     title: r.title, startDate: r['start date'], dueDate: r['due date'], description: r.description, status: r.status, storyPoints: r['story points'],
   })));
 });
 
-Given('a task exists with title {string}', async ({ page }, title) => {
-  await seed(page, [{ title }]);
+Given('a task exists with title {string}', async ({ page, request }, title) => {
+  await seed(page, request, [{ title }]);
 });
 
 Given(
   'a task exists with title {string}, start date {string}, due date {string}, description {string}, status {string} and story points {string}',
-  async ({ page }, title, startDate, dueDate, description, status, storyPoints) => {
-    await seed(page, [{ title, startDate, dueDate, description, status, storyPoints }]);
+  async ({ page, request }, title, startDate, dueDate, description, status, storyPoints) => {
+    await seed(page, request, [{ title, startDate, dueDate, description, status, storyPoints }]);
   },
 );
 
@@ -268,7 +282,7 @@ Given('the application is also open in a second browser tab on the Board view', 
 });
 
 Then('in the second tab the column {string} contains only the tasks {string}', async ({ page }, heading, titles) => {
-  await expect(columnOf(secondTabs.get(page), heading).locator('.card .task-title')).toHaveText(titles.split(', '));
+  await expect(columnOf(secondTabs.get(page), heading).locator('.card .task-title')).toHaveText(titles.split(', '), { timeout: 15000 });
 });
 
 // ---- View ----
@@ -336,9 +350,9 @@ Then('the title field shows {string}', async ({ page }, value) => {
   await expect(page.getByLabel('Title')).toHaveValue(value);
 });
 
-Then('the task {string} is saved', async ({ page }, title) => {
+Then('the task {string} is saved', async ({ page, request }, title) => {
   await expect(rowOf(page, title)).toBeVisible();
-  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  const stored = await apiTasks(request);
   expect(stored.map((t) => t.title)).toContain(title);
 });
 
@@ -393,14 +407,14 @@ Then('the task has status {string}', async ({ page }, value) => {
   await expect(page.locator('#task-details .badge')).toHaveText(value);
 });
 
-Then('the task is not saved', async ({ page }) => {
-  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+Then('the task is not saved', async ({ page, request }) => {
+  const stored = await apiTasks(request);
   expect(stored).toHaveLength(0);
 });
 
-Then('the changes are not saved', async ({ page }) => {
+Then('the changes are not saved', async ({ page, request }) => {
   await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
-  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  const stored = await apiTasks(request);
   expect(stored.map((t) => t.title)).not.toContain('');
 });
 
@@ -458,8 +472,153 @@ Then('the task {string} no longer appears in the task list', async ({ page }, ti
   await expect(rowOf(page, title)).toHaveCount(0);
 });
 
-Then('the task {string} keeps its original data', async ({ page }, title) => {
+Then('the task {string} keeps its original data', async ({ page, request }, title) => {
   await expect(rowOf(page, title)).toBeVisible();
-  const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), STORAGE_KEY);
+  const stored = await apiTasks(request);
   expect(stored.find((t) => t.title === title)).toBeTruthy();
+});
+
+// ---- REST API ----
+Given('the task API is running with no tasks', async ({ request }) => {
+  await clearTasks(request);
+  expect(await apiTasks(request)).toHaveLength(0);
+});
+
+function taskBody(row) {
+  return {
+    title: row.title,
+    startDate: row.startDate,
+    dueDate: row.dueDate,
+    description: row.description,
+    status: row.status,
+    storyPoints: row.storyPoints === '' ? '' : Number(row.storyPoints),
+  };
+}
+
+async function send(ctx, request, method, url, options) {
+  ctx.response = await request.fetch(url, { method, ...options });
+  const text = await ctx.response.text();
+  ctx.text = text;
+  try { ctx.body = JSON.parse(text); } catch { ctx.body = null; }
+}
+
+Given('these tasks exist:', async ({ request, ctx }, table) => {
+  for (const row of table.hashes()) {
+    const data = taskBody(row);
+    const res = await request.post('/api/tasks', { data });
+    expect(res.status()).toBe(201);
+    ctx.ids[row.title] = (await res.json()).id;
+    ctx.created[row.title] = data;
+  }
+});
+
+When('I request the page {string}', async ({ request, ctx }, url) => {
+  await send(ctx, request, 'GET', url);
+});
+
+When('I request the path {string}', async ({ request, ctx }, url) => {
+  await send(ctx, request, 'GET', url);
+});
+
+When(/^I send (GET|DELETE) (\/\S*)$/, async ({ request, ctx }, method, url) => {
+  await send(ctx, request, method, url);
+});
+
+When(/^I send (POST|PUT) (\/\S+) with the following task:$/, async ({ request, ctx }, method, url, table) => {
+  await send(ctx, request, method, url, { data: taskBody(table.hashes()[0]) });
+});
+
+When(/^I send POST \/api\/tasks with the body "(.*)"$/, async ({ request, ctx }, raw) => {
+  await send(ctx, request, 'POST', '/api/tasks', { data: raw, headers: { 'content-type': 'application/json' } });
+});
+
+When('I send GET for the task {string}', async ({ request, ctx }, title) => {
+  await send(ctx, request, 'GET', `/api/tasks/${ctx.ids[title]}`);
+});
+
+When('I send PUT for the task {string} with the following task:', async ({ request, ctx }, title, table) => {
+  await send(ctx, request, 'PUT', `/api/tasks/${ctx.ids[title]}`, { data: taskBody(table.hashes()[0]) });
+});
+
+When('I send DELETE for the task {string}', async ({ request, ctx }, title) => {
+  await send(ctx, request, 'DELETE', `/api/tasks/${ctx.ids[title]}`);
+});
+
+When(/^I send POST move for the task "(.*)" with status "(.*)" and index (\d+)$/, async ({ request, ctx }, title, status, index) => {
+  await send(ctx, request, 'POST', `/api/tasks/${ctx.ids[title]}/move`, { data: { status, index: Number(index) } });
+});
+
+Then('the response status is {int}', async ({ ctx }, status) => {
+  expect(ctx.response.status()).toBe(status);
+});
+
+Then('the response is an HTML page', async ({ ctx }) => {
+  expect(ctx.response.headers()['content-type']).toContain('text/html');
+  expect(ctx.text).toContain('<title>');
+});
+
+Then('the OpenAPI document lists these operations:', async ({ ctx }, table) => {
+  const doc = parseYaml(ctx.text);
+  expect(doc.openapi).toMatch(/^3\./);
+  for (const { method, path } of table.hashes()) {
+    expect(doc.paths[path], `${method} ${path}`).toBeTruthy();
+    expect(doc.paths[path][method], `${method} ${path}`).toBeTruthy();
+  }
+});
+
+Then('the response task has an id', async ({ ctx }) => {
+  expect(ctx.body.id).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+Then('the response task has these values:', async ({ ctx }, table) => {
+  expect(ctx.body).toMatchObject(taskBody(table.hashes()[0]));
+});
+
+Then('the response task has due date {string}', async ({ ctx }, value) => {
+  expect(ctx.body.dueDate).toBe(value);
+});
+
+Then('the response task has status {string}', async ({ ctx }, value) => {
+  expect(ctx.body.status).toBe(value);
+});
+
+Then('the response error for {string} is {string}', async ({ ctx }, field, message) => {
+  expect(ctx.body.errors[field]).toBe(message);
+});
+
+Then('there is/are {int} task(s)', async ({ request }, count) => {
+  expect(await apiTasks(request)).toHaveLength(count);
+});
+
+Then('the response lists these titles in order: {string}', async ({ ctx }, titles) => {
+  expect(ctx.body.map((t) => t.title)).toEqual(titles ? titles.split(', ') : []);
+});
+
+Then('the status {string} lists the tasks in order: {string}', async ({ request }, status, titles) => {
+  const rank = (t) => (typeof t.boardOrder === 'number' ? t.boardOrder : Infinity);
+  const inStatus = (await apiTasks(request)).filter((t) => t.status === status);
+  inStatus.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+  expect(inStatus.map((t) => t.title)).toEqual(titles.split(', '));
+});
+
+Then('the task {string} is unchanged', async ({ request, ctx }, title) => {
+  const res = await request.get(`/api/tasks/${ctx.ids[title]}`);
+  expect(await res.json()).toMatchObject(ctx.created[title]);
+});
+
+// ---- REST API: the web application ----
+Then('the task list shows {string}', async ({ page }, title) => {
+  await expect(rowOf(page, title)).toBeVisible();
+});
+
+Then('the API has a task titled {string}', async ({ request }, title) => {
+  expect((await apiTasks(request)).map((t) => t.title)).toContain(title);
+});
+
+Given('the server does not answer API requests', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort());
+});
+
+Then('I see the server error {string}', async ({ page }, message) => {
+  await expect(page.locator('#form-error')).toHaveText(message);
 });

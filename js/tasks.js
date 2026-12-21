@@ -7,13 +7,6 @@
   var TITLE_MAX = 100;
   var DESC_MAX = 500;
 
-  function newId() {
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-      return window.crypto.randomUUID();
-    }
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  }
-
   function isRealDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     var p = value.split('-').map(Number);
@@ -51,54 +44,71 @@
     return { valid: Object.keys(errors).length === 0, errors: errors };
   }
 
-  function create(input) {
-    var result = validate(input);
-    if (!result.valid) {
-      var err = new Error('Validation failed');
-      err.validation = result.errors;
-      throw err;
+  var SERVER_ERROR = 'Could not reach the server';
+  var cache = [];
+
+  // One call to the API. Resolves with the parsed JSON (or null for 204).
+  // Rejects with err.validation for a 400 with field errors, otherwise with a plain Error.
+  function request(method, url, body) {
+    var options = { method: method, cache: 'no-store', headers: {} };
+    if (body !== undefined) {
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
     }
+    return window.fetch(url, options).then(function (res) {
+      if (res.status === 204) return null;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok) return data;
+        var err = new Error(data.error || SERVER_ERROR);
+        if (res.status === 400 && data.errors) err.validation = data.errors;
+        else if (res.status !== 404) err.message = SERVER_ERROR;
+        err.status = res.status;
+        throw err;
+      });
+    }, function () {
+      throw new Error(SERVER_ERROR);
+    });
+  }
+
+  // Reloads the task list from the server into the cache. Resolves with true when it changed.
+  function refresh() {
+    return request('GET', '/api/tasks').then(function (tasks) {
+      var changed = JSON.stringify(tasks) !== JSON.stringify(cache);
+      cache = tasks;
+      return changed;
+    });
+  }
+
+  function body(input) {
     var v = clean(input);
-    var task = {
-      id: newId(),
-      title: v.title,
-      startDate: v.startDate,
-      dueDate: v.dueDate,
-      description: v.description,
-      status: v.status,
-      storyPoints: Number(v.storyPoints)
+    return {
+      title: v.title, startDate: v.startDate, dueDate: v.dueDate,
+      description: v.description, status: v.status, storyPoints: v.storyPoints
     };
-    var tasks = window.Storage_.load();
-    tasks.push(task);
-    window.Storage_.save(tasks);
-    return task;
+  }
+
+  function invalid(input) {
+    var result = validate(input);
+    if (result.valid) return null;
+    var err = new Error('Validation failed');
+    err.validation = result.errors;
+    return Promise.reject(err);
+  }
+
+  function create(input) {
+    return invalid(input) || request('POST', '/api/tasks', body(input)).then(function (task) {
+      return refresh().then(function () { return task; });
+    });
   }
 
   function update(id, input) {
-    var result = validate(input);
-    if (!result.valid) {
-      var err = new Error('Validation failed');
-      err.validation = result.errors;
-      throw err;
-    }
-    var v = clean(input);
-    var tasks = window.Storage_.load();
-    var task = tasks.filter(function (t) { return t.id === id; })[0];
-    if (!task) throw new Error('Task not found');
-    task.title = v.title;
-    task.startDate = v.startDate;
-    task.dueDate = v.dueDate;
-    task.description = v.description;
-    if (task.status !== v.status) delete task.boardOrder;
-    task.status = v.status;
-    task.storyPoints = Number(v.storyPoints);
-    window.Storage_.save(tasks);
-    return task;
+    return invalid(input) || request('PUT', '/api/tasks/' + encodeURIComponent(id), body(input)).then(function (task) {
+      return refresh().then(function () { return task; });
+    });
   }
 
   function list() {
-    return window.Storage_.load()
-      .map(function (t, i) { return { t: t, i: i }; })
+    return cache.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) {
         if (a.t.startDate < b.t.startDate) return -1;
         if (a.t.startDate > b.t.startDate) return 1;
@@ -119,41 +129,42 @@
   }
 
   // index is the position among the other cards of the target column.
-  // Returns false when nothing would change, so an untouched column stays sorted by date.
+  // Resolves with false when nothing would change, so an untouched column stays sorted by date.
   function move(id, status, index) {
     var task = get(id);
-    if (!task || STATUSES.indexOf(status) === -1) return false;
+    if (!task || STATUSES.indexOf(status) === -1) return Promise.resolve(false);
     var before = column(status).map(function (t) { return t.id; });
     var ids = before.filter(function (x) { return x !== id; });
     ids.splice(Math.max(0, Math.min(index, ids.length)), 0, id);
-    if (task.status === status && ids.join() === before.join()) return false;
-    var tasks = window.Storage_.load();
-    tasks.forEach(function (t) {
-      if (t.id === id) t.status = status;
-      var position = ids.indexOf(t.id);
-      if (position !== -1) t.boardOrder = position;
-    });
-    window.Storage_.save(tasks);
-    return true;
+    if (task.status === status && ids.join() === before.join()) return Promise.resolve(false);
+    return request('POST', '/api/tasks/' + encodeURIComponent(id) + '/move', { status: status, index: index })
+      .then(function () { return refresh(); })
+      .then(function () { return true; });
   }
 
   function get(id) {
-    return window.Storage_.load().filter(function (t) { return t.id === id; })[0];
+    return cache.filter(function (t) { return t.id === id; })[0];
   }
 
+  // Resolves with true when the task was deleted (false when it was already gone).
   function remove(id) {
-    var tasks = window.Storage_.load();
-    var rest = tasks.filter(function (t) { return t.id !== id; });
-    if (rest.length === tasks.length) return false;
-    window.Storage_.save(rest);
-    return true;
+    return request('DELETE', '/api/tasks/' + encodeURIComponent(id))
+      .then(function () { return true; }, function (err) {
+        if (err.status === 404) return false;
+        throw err;
+      })
+      .then(function (removed) {
+        return refresh().then(function () { return removed; });
+      });
   }
 
   window.Tasks = {
     STATUSES: STATUSES,
     DEFAULT_STATUS: DEFAULT_STATUS,
     STORY_POINTS: STORY_POINTS,
+    SERVER_ERROR: SERVER_ERROR,
     validate: validate,
+    refresh: refresh,
     create: create,
     update: update,
     list: list,

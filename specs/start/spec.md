@@ -4,11 +4,11 @@ Source behaviour: `specs/start/taskadmin.feature`
 
 ## 1. Scope
 
-A single-page static web app to **create, view, update and delete** tasks. No backend, no build step, no frameworks, no automated tests.
+A single-page web app to **create, view, update and delete** tasks, stored in PostgreSQL behind a REST API (see `specs/rest-api/spec.md`). No build step, no front-end framework.
 
 - Stack: HTML5, CSS3, Vanilla JavaScript (ES modules not required; a single classic script is fine).
-- Persistence: browser `localStorage`.
-- Hosting: any static file server, or opening `index.html` directly.
+- Persistence: PostgreSQL through the REST API; the browser no longer stores tasks (`localStorage` is not used).
+- Hosting: the Node/Express server (`npm start`) serves the API and the static files; opening `index.html` directly no longer works.
 
 ## 2. File structure
 
@@ -18,12 +18,11 @@ taskmanager/
 ├── css/
 │   └── styles.css
 └── js/
-    ├── storage.js   # localStorage access
     ├── tasks.js     # task logic (create, update, list, get, delete, validation)
     └── app.js       # DOM wiring and rendering
 ```
 
-Scripts are loaded in order at the end of `<body>` with `defer`: `storage.js`, `tasks.js`, `app.js`. Each exposes a small namespace on `window` (`Storage_`, `Tasks`) to avoid ES module/CORS issues with `file://`.
+Scripts are loaded in order at the end of `<body>` with `defer`: `tasks.js`, `calendar.js`, `app.js`. Each exposes a small namespace on `window` (`Tasks`) to avoid ES module/CORS issues with `file://`.
 
 ## 3. Data model
 
@@ -45,18 +44,12 @@ STORY_POINTS = [1, 2, 3, 5, 8, 13, 21]   // Fibonacci
 
 Default status for a new task: `"To Do"`.
 
-### localStorage
+### Persistence (API)
 
-- Key: `taskadmin.tasks`
-- Value: JSON array of `Task`, in creation order. Tasks stored before `dueDate` existed have no such property and are treated as having no due date.
-- Missing key, invalid JSON or non-array value is treated as an empty list (and not overwritten until the next write).
-- All reads/writes go through `storage.js`; writes wrap `setItem` in try/catch and surface an error message if storage is unavailable or full.
+- Tasks live in the PostgreSQL `tasks` table; the browser reads and writes them only through `/api/tasks` (data model and endpoints: `specs/rest-api/spec.md`).
+- Write failures (network, server) show the error message "Could not reach the server".
 
 ## 4. Modules
-
-### storage.js
-- `load(): Task[]`
-- `save(tasks: Task[]): void` (throws on failure)
 
 ### tasks.js
 - `validate(input): { valid: boolean, errors: { title?: string, startDate?: string, dueDate?: string, status?: string, storyPoints?: string, description?: string } }`
@@ -66,7 +59,7 @@ Default status for a new task: `"To Do"`.
   - status: must be in `STATUSES`.
   - storyPoints: required → `"Story points are required"`; must be in `STORY_POINTS` (`"Story points must be one of 1, 2, 3, 5, 8, 13, 21"`). Required on create and update.
   - description: max 500.
-- `create(input): Task` – validates, builds a task with new `id`, appends and saves. Throws a validation error object if invalid.
+- `create(input): Promise<Task>` (all functions below that read or write tasks go through the API and are asynchronous; see `specs/rest-api/spec.md` section 6) – validates, builds a task with new `id`, appends and saves. Throws a validation error object if invalid.
 - `update(id, input): Task` – validates `input` (same rules as `create`), replaces `title`, `startDate`, `dueDate`, `description`, `status` and `storyPoints` of the task with that `id` (the `id` and creation order are kept) and saves. Throws a validation error object if invalid, or an error if the task does not exist.
 - `list(): Task[]` – returns all tasks, sorted by `startDate` ascending, ties by creation order.
 - `get(id): Task | undefined`
@@ -109,7 +102,7 @@ The same pop up and form are reused in edit mode (no separate page).
 - On success: the pop up closes, edit mode is left, form resets to create mode, list re-renders (re-sorted by `startDate`), the updated task is selected and details are refreshed.
 - "Cancel" (or "Esc") closes the pop up, leaves edit mode and resets the form without saving.
 - If the task being edited is deleted, the pop up is closed, edit mode is left and the form is reset.
-- Storage write failures show the same error message as on create.
+- Server write failures show the same error message as on create.
 
 ### Task list
 - One row per task: title, start date, "Due YYYY-MM-DD" (only if set), story points badge ("N pts", right side next to the status badge; only if set, `aria-label` "N story points"), status badge, "Edit" and "Delete" buttons. Clicking the row (not a button) selects it.
@@ -135,7 +128,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | The due date follows a later start date | Change handler on the start date field |
 | Create a task with an empty start date | `Tasks.validate` fails → error "Start date is required" under the field |
 | Change the start date of a task | Edit form → `Tasks.update` |
-| Create a task with all fields | Form submit → `Tasks.create` → saved in localStorage, appears in list and details |
+| Create a task with all fields | Form submit → `Tasks.create` → saved through the API, appears in list and details |
 | Create a task without story points | `Tasks.validate` fails → not saved, warning dialog "Story points are required" |
 | Create a task without a due date | Due date left empty → saved with `dueDate: ""`, details show "No due date" |
 | Create a task with a due date before the start date | `Tasks.validate` fails → not saved, error "Due date must not be before the start date" under due date field |
@@ -143,11 +136,11 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 | View the list of tasks | `Tasks.list` rendered in the list region on load and after each change, each row with its story points badge |
 | View the details of a task | Row click → details panel populated from `Tasks.get` |
 | Edit a task in a pop up | "Edit" → `task-dialog` opened with heading "Edit task" and prefilled fields |
-| Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, storage updated |
+| Update a task | Edit → form prefilled → submit → `Tasks.update` → list re-rendered, details refreshed, database updated |
 | Update a task with an empty title | `Tasks.validate` fails → not saved, error "Title is required", task keeps original data |
 | Cancel updating a task | Cancel → edit mode left, task unchanged |
 | Confirm before deleting a task | Delete → confirmation dialog shown, task still in list |
-| Delete a task | Delete + confirm in dialog → `Tasks.remove` → row disappears, storage updated |
+| Delete a task | Delete + confirm in dialog → `Tasks.remove` → row disappears, database updated |
 | Cancel deleting a task | Delete + cancel in dialog → task unchanged |
 
 ## 7. Non-functional
@@ -155,7 +148,7 @@ Shows title, start date, due date (or "No due date"), description (or "No descri
 - Responsive: two columns ≥ 768px, single column below.
 - Accessibility: labelled form controls, `aria-live="polite"` on error and status messages, buttons are real `<button>` elements, visible focus styles, sufficient colour contrast.
 - Styling: plain CSS with custom properties for colours/spacing; system font stack; status badge colour per status.
-- Browser support: current evergreen browsers (needs `localStorage`, `<input type="date">`).
+- Browser support: current evergreen browsers (needs `fetch`, `<input type="date">`).
 - No external dependencies, CDNs or network requests.
 
 ## 8. Out of scope
