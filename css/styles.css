@@ -10,6 +10,8 @@
   --primary-light: #ab94ff;
   --primary-tint: #eee9ff;
   --primary-text: #ffffff;
+  --accent: #0f766e;
+  --accent-text: #ffffff;
   --danger: #b91c1c;
   --selected: var(--primary-tint);
   --radius: 15px;
@@ -17,6 +19,7 @@
   --radius-pill: 999px;
   --shadow: 0 4px 32px rgba(0, 0, 0, 0.04);
   --shadow-primary: 0 6px 6px rgba(95, 51, 225, 0.35);
+  --shadow-accent: 0 6px 6px rgba(15, 118, 110, 0.35);
   --font-body: "Lexend Deca", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Manrope", "Lexend Deca", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --gap: 1rem;
@@ -188,6 +191,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="
   cursor: pointer;
 }
 .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); box-shadow: var(--shadow-primary); }
+#new-task-btn.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); box-shadow: var(--shadow-accent); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.small { padding: 0.25rem 0.7rem; font-size: 0.85rem; }
 

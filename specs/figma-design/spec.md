@@ -17,6 +17,7 @@ A visual restyle only. **No behaviour, data model, markup structure or storage c
 | `--primary` | `#5f33e1` | buttons, active tab, highlights |
 | `--primary-light` | `#ab94ff` | secondary accents |
 | `--primary-tint` | `#eee9ff` | tinted backgrounds, selected state |
+| `--accent` | `#0f766e` | teal, the "New task" button (not from Figma; chosen on request) |
 | `--bg` | `#f4f0ff` | page background (lavender, from the presentation frames) |
 | `--surface` | `#ffffff` | cards |
 | `--text` | `#24252c` | headings and body text |
@@ -52,7 +53,7 @@ Applies to the list badge, the calendar chip and the calendar legend. Story poin
 | Page | background `--bg`, text `--text`, font stack above |
 | Header | solid `--primary`, white title, no change in markup |
 | Panels / cards, dialogs | white, radius 15px, `--shadow`, no hard border |
-| Buttons | `.btn` radius 14px; `.btn.primary` purple with `--shadow-primary`; view switcher active state = primary, inactive = white with primary text |
+| Buttons | `.btn` radius 14px; `.btn.primary` purple with `--shadow-primary`, except the toolbar "New task" button, which is teal (`--accent` `#0f766e`, white text, 5.5:1 contrast, `--shadow-accent`); view switcher active state = primary, inactive = white with primary text |
 | Inputs, textarea, select | radius 14px, border `--field-border`, purple focus ring (`--primary`) |
 | Task row | white card, radius 15px; selected = `--primary-tint` with primary border |
 | Badges and chips | pill shaped, status colours above |
@@ -63,7 +64,7 @@ Applies to the list badge, the calendar chip and the calendar legend. Story poin
 
 | Feature scenario | Implementation |
 |---|---|
-| Primary actions use the design purple | `.btn.primary` background is `--primary` (`rgb(95, 51, 225)`) |
+| The New task button is teal | `#new-task-btn` background is `--accent` (`rgb(15, 118, 110)`); other `.btn.primary` buttons stay `--primary` |
 | Status badges in the task list are colour-coded | `.badge.todo / .in-progress / .done` use the status table above |
 
 The existing "Tasks are colour-coded by status" scenario in `specs/calendar-view/calendar-view.feature` stays; its expected colours in `tests/e2e/steps.js` change to the new status backgrounds.

@@ -6,8 +6,8 @@ Feature: Visual design from Figma
   Background:
     Given I am on the task management application
 
-  Scenario: Primary actions use the design purple
-    Then the "New task" button has the background colour "#5f33e1"
+  Scenario: The New task button is teal
+    Then the "New task" button has the background colour "#0f766e"
 
   Scenario: Status badges in the task list are colour-coded
     Given the following tasks exist:
