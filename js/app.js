@@ -14,6 +14,7 @@
   ];
 
   var DRAG_TYPE = 'application/x-task-id';
+  var REFRESH_MS = 5000;
 
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
@@ -165,18 +166,19 @@
     document.getElementById('board-status').textContent = message;
   }
 
+  // Resolves once the move is saved and the board is drawn again.
   function moveTask(id, status, index) {
-    try {
-      if (!window.Tasks.move(id, status, index)) return;
-    } catch (e) {
+    return window.Tasks.move(id, status, index).then(function (moved) {
+      if (!moved) return;
+      render();
+      var column = BOARD_COLUMNS.filter(function (c) { return c.status === status; })[0];
+      var cards = window.Tasks.column(status);
+      var position = cards.map(function (t) { return t.id; }).indexOf(id);
+      announce(cards[position].title + ' moved to ' + column.heading + ', position ' + (position + 1) + ' of ' + cards.length);
+    }, function (e) {
       announce(e.message);
-      return;
-    }
-    render();
-    var column = BOARD_COLUMNS.filter(function (c) { return c.status === status; })[0];
-    var cards = window.Tasks.column(status);
-    var position = cards.map(function (t) { return t.id; }).indexOf(id);
-    announce(cards[position].title + ' moved to ' + column.heading + ', position ' + (position + 1) + ' of ' + cards.length);
+      showAppError(e.message);
+    });
   }
 
   function clearDropMarks() {
@@ -242,8 +244,7 @@
     } else return;
     e.preventDefault();
     if (index < 0) return;
-    moveTask(task.id, status, index);
-    focusCard(task.id);
+    moveTask(task.id, status, index).then(function () { focusCard(task.id); });
   }
 
   function renderBoard() {
@@ -344,14 +345,29 @@
   }
 
   function doDelete(id) {
-    try {
-      window.Tasks.remove(id);
-    } catch (e) {
-      alertError(e.message);
-    }
-    if (selectedId === id) selectedId = null;
-    if (editingId === id) taskDialog.close();
-    render();
+    return window.Tasks.remove(id).then(function () {
+      showAppError('');
+    }, function (e) {
+      showAppError(e.message);
+    }).then(function () {
+      if (selectedId === id && !window.Tasks.get(id)) selectedId = null;
+      if (editingId === id && !window.Tasks.get(id)) taskDialog.close();
+      render();
+    });
+  }
+
+  function showAppError(message) {
+    document.getElementById('app-error').textContent = message || '';
+  }
+
+  // Reloads the tasks from the server; redraws only when something changed.
+  function reload() {
+    return window.Tasks.refresh().then(function (changed) {
+      showAppError('');
+      if (changed) render();
+    }, function (e) {
+      showAppError(e.message);
+    });
   }
 
   function resetForm() {
@@ -416,6 +432,7 @@
 
   function onSubmit(e) {
     e.preventDefault();
+    if (submitBtn.disabled) return;
     formError.textContent = '';
     var input = {
       title: form.elements.title.value,
@@ -425,13 +442,16 @@
       status: form.elements.status.value,
       storyPoints: form.elements.storyPoints.value
     };
-    try {
-      var task = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
+    submitBtn.disabled = true;
+    var saving = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
+    saving.then(function (task) {
+      submitBtn.disabled = false;
       resetForm();
       taskDialog.close();
       selectedId = task.id;
       render();
-    } catch (err) {
+    }, function (err) {
+      submitBtn.disabled = false;
       if (err.validation) {
         showErrors(err.validation);
         if (!input.storyPoints) { warn(err.validation.storyPoints); return; }
@@ -440,7 +460,7 @@
       } else {
         alertError(err.message);
       }
-    }
+    });
   }
 
   function init() {
@@ -513,14 +533,16 @@
       e.target.removeAttribute('aria-invalid');
     });
 
-    window.addEventListener('storage', function (e) {
-      // key is null when another tab clears the whole storage.
-      if (e.key === null || e.key === window.Storage_.KEY) render();
+    // Other tabs and clients change the same database: reload now and then.
+    setInterval(reload, REFRESH_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) reload();
     });
 
     form.elements.startDate.value = today();
     form.elements.dueDate.value = today();
     render();
+    reload();
   }
 
   document.addEventListener('DOMContentLoaded', init);
