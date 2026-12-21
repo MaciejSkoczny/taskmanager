@@ -7,7 +7,7 @@ Builds on the app described in `specs/start/spec.md` (same stack, storage and ru
 
 A second, month-based view of the existing tasks. Read-only: tasks are still created, edited and deleted from the list view and the task pop up. No new data and no new storage.
 
-- Stack: unchanged (vanilla HTML/CSS/JS, `localStorage`, no dependencies).
+- Stack: unchanged (vanilla HTML/CSS/JS, tasks via the REST API).
 - Out of scope: week/day views, drag and drop, creating tasks by clicking a day, external calendars, a "+N more" overflow.
 
 ## 2. File structure
