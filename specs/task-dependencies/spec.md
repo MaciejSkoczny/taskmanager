@@ -59,6 +59,7 @@ No new endpoints.
 - **Depends on** select below "Story points": "None" (default), then the titles of the tasks that may be chosen, sorted by start date. Filled when the pop up opens; a background refresh does not change it while the pop up is open.
 - With a dependency chosen, a hint below the field reads `Earliest start <date>, after <title>` (`aria-live="polite"`), and the start date input gets that date as `min`.
 - Choosing a dependency applies rule 3 to the two date fields at once. A start date typed or picked too early is moved when the field is left (not while typing). An empty due date stays empty.
+- Calendar drag and keyboard (see `specs/calendar-view/spec.md`): moving a dependent task too early lands on the earliest start, keeping its length; its start edge stops at the earliest start (`Tasks.reschedule`). Moving a task later pushes its dependents.
 - Details panel: row "Depends on" with the title of the other task, or "None".
 - A board move refused by rule 5 leaves the card where it was and shows the message in `#app-error` and the board announcement.
 
@@ -78,6 +79,8 @@ No new endpoints.
 | A task cannot be started before its dependency is done | rule 5, inline status error |
 | A blocked card cannot be moved out of Pending | rule 5 in `tasks-repo.move` |
 | A task can be started once its dependency is done | rule 5 |
+| Dragging a dependent task too early in the calendar stops at the earliest start | rule 3 on `PUT` |
+| The start edge of a dependent task cannot be dragged before the earliest start | clamp in `Tasks.reschedule` |
 | Deleting a dependency frees the dependent task | `ON DELETE SET NULL` |
 | The API moves a task that starts too early | rule 3 in `tasks-repo.create` |
 | The API rejects a circular dependency / a dependency that does not exist | `tasks-repo` checks |

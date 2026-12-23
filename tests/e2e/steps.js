@@ -216,6 +216,71 @@ Then('the task list is shown', async ({ page }) => {
   await expect(page.locator('#board-panel')).toBeHidden();
 });
 
+// ---- Calendar: drag and drop ----
+function dayCell(page, date) {
+  return page.locator(`#calendar-grid td[data-date="${date}"]`);
+}
+
+function handleOf(page, edge, title) {
+  return page.locator('#calendar-grid .chip-wrap', { hasText: title }).locator(`.cal-handle.${edge}`);
+}
+
+// Waits for the app to announce the saved dates.
+async function expectSaved(page) {
+  await expect(page.locator('#calendar-status')).not.toHaveText('');
+}
+
+When('I drag the task {string} from {string} to {string}', async ({ page }, title, from, to) => {
+  await chipsOn(page, from, title).dragTo(dayCell(page, to));
+});
+
+When(/^I drag the (start|end) of the task "(.*)" to "(.*)"$/, async ({ page }, edge, title, date) => {
+  await handleOf(page, edge, title).dragTo(dayCell(page, date));
+  await expectSaved(page);
+});
+
+When(/^I drag the task "(.*)" from "(.*)" over (Next|Previous) month and drop it on "(.*)"$/, async ({ page }, title, from, which, to) => {
+  const heading = page.locator('#calendar-heading');
+  const before = await heading.textContent();
+  await chipsOn(page, from, title).hover();
+  await page.mouse.down();
+  const box = await page.getByRole('button', { name: `${which} month` }).boundingBox();
+  let nudge = 0;
+  // The browser only reports the drag while the mouse moves, so keep moving a little.
+  await expect.poll(async () => {
+    nudge = (nudge + 1) % 2;
+    await page.mouse.move(box.x + box.width / 2 + nudge, box.y + box.height / 2);
+    return heading.textContent();
+  }, { intervals: [100] }).not.toBe(before);
+  await dayCell(page, to).hover();
+  await dayCell(page, to).hover();
+  await page.mouse.up();
+  await expectSaved(page);
+});
+
+When('I drag the task {string} from {string} outside the days', async ({ page }, title, from) => {
+  await chipsOn(page, from, title).dragTo(page.locator('#calendar-heading'));
+});
+
+When(/^I press (\S+) on the task "(.*)" on "(.*)"$/, async ({ page }, key, title, date) => {
+  const status = page.locator('#calendar-status');
+  const before = await status.textContent();
+  await chipsOn(page, date, title).press(key);
+  await expect(status).not.toHaveText(before);
+});
+
+// Read back through the API, which reads the database.
+Then('the task {string} is stored with start date {string} and due date {string}', async ({ request }, title, startDate, dueDate) => {
+  await expect.poll(async () => {
+    const task = (await apiTasks(request)).find((t) => t.title === title);
+    return [task.startDate, task.dueDate];
+  }).toEqual([startDate, dueDate]);
+});
+
+Then('I see the application error {string}', async ({ page }, message) => {
+  await expect(page.locator('#app-error')).toHaveText(message);
+});
+
 // ---- Board ----
 function columnOf(page, heading) {
   return page.locator('#board').getByRole('region', { name: heading, exact: true });

@@ -149,3 +149,23 @@ Feature: Task dependencies
     When I create through the API a task that depends on an unknown task
     Then the response status is 400
     And the response has the error "Dependency task not found" for "dependsOn"
+
+  Scenario: Dragging a dependent task too early in the calendar stops at the earliest start
+    Given today is "2026-12-18"
+    And the following tasks exist:
+      | title  | start date | due date   | depends on |
+      | Design | 2026-12-10 | 2026-12-11 |            |
+      | Build  | 2026-12-14 | 2026-12-15 | Design     |
+    When I switch to the Calendar view
+    And I drag the task "Build" from "2026-12-14" to "2026-12-08"
+    Then the task "Build" runs from "2026-12-12" to "2026-12-13"
+
+  Scenario: The start edge of a dependent task cannot be dragged before the earliest start
+    Given today is "2026-12-18"
+    And the following tasks exist:
+      | title  | start date | due date   | depends on |
+      | Design | 2026-12-10 | 2026-12-11 |            |
+      | Build  | 2026-12-14 | 2026-12-15 | Design     |
+    When I switch to the Calendar view
+    And I drag the start of the task "Build" to "2026-12-08"
+    Then the task "Build" runs from "2026-12-12" to "2026-12-15"

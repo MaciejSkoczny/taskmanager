@@ -11,7 +11,7 @@ Guidance for AI coding agents working in this repository.
   `specs/start/spec.md` (technical spec); task dependencies: `specs/task-dependencies/`; calendar view: `specs/calendar-view/calendar-view.feature`
   and `specs/calendar-view/spec.md`; Kanban board: `specs/kanban-view/`; visual design (Figma tokens): `specs/figma-design/`; REST API and database: `specs/rest-api/`. Read the relevant ones before changing code; keep them in
   sync with the implementation.
-- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list, month-calendar and Kanban board views; board cards can be dragged to reorder or change status). A task may depend on one other task. Tasks are stored in PostgreSQL behind a REST API (OpenAPI) served by the same Node/Express server as the web site. Covered by Playwright BDD
+- **Status:** Implemented per spec (create, view, update, delete; tasks have an optional due date; list, month-calendar and Kanban board views; board cards can be dragged to reorder or change status; calendar tasks can be dragged to other days and months, or by an edge to change the start or due date). A task may depend on one other task. Tasks are stored in PostgreSQL behind a REST API (OpenAPI) served by the same Node/Express server as the web site. Covered by Playwright BDD
   e2e tests (browser scenarios in Chromium, plus API scenarios).
 
 ## Tech stack
@@ -42,8 +42,8 @@ Guidance for AI coding agents working in this repository.
 ```
 index.html
 css/styles.css
-js/tasks.js     # validate; API client with a task cache: refresh, create, update, list, column, move, get, remove; dependency dates and candidates
-js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day)
+js/tasks.js     # validate; API client with a task cache: refresh, create, update, reschedule, list, column, move, get, remove; dependency dates and candidates
+js/calendar.js  # pure date logic for the calendar view (month grid, tasks per day, new dates after a drag)
 js/app.js       # DOM wiring and rendering (list/calendar/board views, task pop up, dialogs), 5 s refresh
 specs/start/            # taskadmin.feature + spec.md (tasks: create, view, update, delete)
 specs/calendar-view/    # calendar-view.feature + spec.md (month calendar view)
@@ -85,12 +85,12 @@ namespaces exposed on `window`. The server code under `server/` is ESM.
 
 ## Technical rules
 
-- Scope is create, view, update, delete, plus a read-only month calendar view and a Kanban board view (drag and drop or Shift+arrows to
+- Scope is create, view, update, delete, plus a month calendar view (only dates can be changed there, by drag and drop or Shift / Alt+Shift+arrows) and a Kanban board view (drag and drop or Shift+arrows to
   move cards) (List / Calendar / Board
   switcher in the toolbar, shared details panel). Update reuses the create form in edit mode. The form
   lives in a modal `<dialog id="task-dialog">` opened by "New task" / "Edit"; it closes on save,
   Cancel or Esc.
-- The app reloads the task list every 5 seconds and when the tab becomes visible, so other tabs and clients stay up to date. Writes (`Tasks.create/update/remove/move`) are asynchronous; reads (`list/get/column`) use the in-memory cache.
+- The app reloads the task list every 5 seconds and when the tab becomes visible, so other tabs and clients stay up to date. Writes (`Tasks.create/update/reschedule/remove/move`) are asynchronous; reads (`list/get/column`) use the in-memory cache.
 - The dependency date rule also exists twice: `shiftedDates` in `js/tasks.js` and `afterDependency` in `server/tasks-repo.js`.
 - Validation rules exist twice: `js/tasks.js` (instant inline errors) and `server/validation.js` (authoritative). Change both together.
 - When changing behaviour, update the `.feature` file and `tests/e2e/steps.js` together; all

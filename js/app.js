@@ -15,6 +15,13 @@
 
   var DRAG_TYPE = 'application/x-task-id';
   var REFRESH_MS = 5000;
+  var CAL_DRAG_TYPE = 'application/x-calendar-task';
+  var MONTH_TURN_MS = 600;
+
+  // The calendar drag in progress: { id, mode, from }. Kept here because turning the month redraws the chips.
+  var calDrag = null;
+  // Date changes are saved one after the other, so quick key presses add up.
+  var calSaving = Promise.resolve();
 
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
@@ -110,6 +117,141 @@
     detailsEl.appendChild(dl);
   }
 
+  function clearDayMarks() {
+    document.querySelectorAll('#calendar-grid .drop-day').forEach(function (node) {
+      node.classList.remove('drop-day');
+    });
+  }
+
+  function isCalendarDrag(e) {
+    return calDrag !== null && e.dataTransfer.types.indexOf(CAL_DRAG_TYPE) !== -1;
+  }
+
+  function startCalendarDrag(node, id, mode, date) {
+    node.draggable = true;
+    node.addEventListener('dragstart', function (e) {
+      e.dataTransfer.setData(CAL_DRAG_TYPE, id);
+      e.dataTransfer.effectAllowed = 'move';
+      calDrag = { id: id, mode: mode, from: date };
+    });
+    node.addEventListener('dragend', function () {
+      calDrag = null;
+      clearDayMarks();
+    });
+  }
+
+  // The task's chip on one day, with a handle on its first (start date) and last (due date) day.
+  function calendarChip(task, date) {
+    var wrap = el('div', 'chip-wrap');
+    var chip = el('button', 'chip ' + statusClass(task.status) + (task.id === selectedId ? ' selected' : ''), task.title);
+    chip.type = 'button';
+    chip.setAttribute('data-id', task.id);
+    var label = task.title + ', ' + task.status;
+    chip.setAttribute('aria-label', label);
+    chip.setAttribute('aria-describedby', 'calendar-hint');
+    chip.title = label;
+    chip.addEventListener('click', function () { select(task.id); });
+    chip.addEventListener('keydown', function (e) { onChipKey(e, task, date); });
+    startCalendarDrag(chip, task.id, 'move', date);
+    wrap.appendChild(chip);
+
+    function handle(mode, hint) {
+      var node = el('span', 'cal-handle ' + mode);
+      node.setAttribute('aria-hidden', 'true');
+      node.title = hint;
+      node.addEventListener('click', function () { select(task.id); });
+      startCalendarDrag(node, task.id, mode, date);
+      wrap.appendChild(node);
+      wrap.classList.add('has-' + mode);
+    }
+    var end = task.dueDate && task.dueDate >= task.startDate ? task.dueDate : task.startDate;
+    if (date === task.startDate) handle('start', 'Drag to change the start date');
+    if (date === end) handle('end', 'Drag to change the due date');
+    return wrap;
+  }
+
+  // Saves new dates and redraws. Resolves with the saved task, or false when nothing was saved.
+  function reschedule(id, mode, days) {
+    calSaving = calSaving.then(function () {
+      return window.Tasks.reschedule(id, mode, days).then(function (task) {
+        showAppError('');
+        if (task) selectedId = id;
+        render();
+        if (task) {
+          document.getElementById('calendar-status').textContent = task.title + ': start ' + task.startDate +
+            (task.dueDate ? ', due ' + task.dueDate : ', no due date');
+        }
+        return task;
+      }, function (e) {
+        showAppError(e.message);
+        return false;
+      });
+    });
+    return calSaving;
+  }
+
+  function addDayDropHandlers(td, date) {
+    td.addEventListener('dragover', function (e) {
+      if (!isCalendarDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (td.classList.contains('drop-day')) return;
+      clearDayMarks();
+      td.classList.add('drop-day');
+    });
+    td.addEventListener('dragleave', function (e) {
+      if (!td.contains(e.relatedTarget)) td.classList.remove('drop-day');
+    });
+    td.addEventListener('drop', function (e) {
+      if (!isCalendarDrag(e)) return;
+      e.preventDefault();
+      var drag = calDrag;
+      calDrag = null;
+      clearDayMarks();
+      reschedule(drag.id, drag.mode, window.Calendar.daysBetween(drag.from, date));
+    });
+  }
+
+  // Holding a dragged task over a month button turns the month, again and again.
+  function turnMonthOnDragOver(button, delta) {
+    var since = null;
+    button.addEventListener('dragover', function (e) {
+      if (!isCalendarDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (since === null) since = e.timeStamp;
+      else if (e.timeStamp - since >= MONTH_TURN_MS) {
+        since = e.timeStamp;
+        shiftMonth(delta);
+      }
+    });
+    ['dragleave', 'drop'].forEach(function (type) {
+      button.addEventListener(type, function (e) {
+        if (type === 'drop') e.preventDefault();
+        since = null;
+      });
+    });
+  }
+
+  function onChipKey(e, task, date) {
+    if (!e.shiftKey || e.ctrlKey || e.metaKey) return;
+    var steps = e.altKey ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (!Object.prototype.hasOwnProperty.call(steps, e.key)) return;
+    e.preventDefault();
+    var offset = window.Calendar.daysBetween(task.startDate, date);
+    reschedule(task.id, e.altKey ? 'end' : 'move', steps[e.key]).then(function (saved) {
+      if (!saved) return;
+      // Follow the task, possibly into another month, and keep the focus on it.
+      var target = window.Calendar.addDays(saved.startDate, offset);
+      var last = saved.dueDate || saved.startDate;
+      if (target > last) target = last;
+      showMonthOf(target);
+      renderCalendar();
+      var chip = document.querySelector('#calendar-grid td[data-date="' + target + '"] .chip[data-id="' + CSS.escape(saved.id) + '"]');
+      if (chip) chip.focus();
+    });
+  }
+
   function renderCalendar() {
     var heading = document.getElementById('calendar-heading');
     var grid = document.getElementById('calendar-grid');
@@ -141,14 +283,9 @@
             td.setAttribute('aria-current', 'date');
           }
           td.appendChild(el('div', 'cal-day', String(Number(date.slice(8)))));
+          addDayDropHandlers(td, date);
           window.Calendar.tasksOn(tasks, date).forEach(function (task) {
-            var chip = el('button', 'chip ' + statusClass(task.status) + (task.id === selectedId ? ' selected' : ''), task.title);
-            chip.type = 'button';
-            var label = task.title + ', ' + task.status;
-            chip.setAttribute('aria-label', label);
-            chip.title = label;
-            chip.addEventListener('click', function () { select(task.id); });
-            td.appendChild(chip);
+            td.appendChild(calendarChip(task, date));
           });
         }
         tr.appendChild(td);
@@ -323,10 +460,14 @@
     render();
   }
 
-  function goToToday() {
-    var p = today().split('-');
+  function showMonthOf(date) {
+    var p = date.split('-');
     calYear = Number(p[0]);
     calMonth = Number(p[1]) - 1;
+  }
+
+  function goToToday() {
+    showMonthOf(today());
   }
 
   function shiftMonth(delta) {
@@ -524,6 +665,8 @@
     document.getElementById('cal-prev').addEventListener('click', function () { shiftMonth(-1); });
     document.getElementById('cal-next').addEventListener('click', function () { shiftMonth(1); });
     document.getElementById('cal-today').addEventListener('click', function () { goToToday(); renderCalendar(); });
+    turnMonthOnDragOver(document.getElementById('cal-prev'), -1);
+    turnMonthOnDragOver(document.getElementById('cal-next'), 1);
     document.getElementById('confirm-delete').addEventListener('click', function () {
       document.getElementById('confirm-dialog').close();
       var id = deletingId;
