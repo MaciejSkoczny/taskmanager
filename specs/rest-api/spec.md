@@ -118,7 +118,7 @@ Board order: `board_order integer` (nullable) is added to the table; it is set o
 - Existing steps change: `seed()` creates tasks with `POST /api/tasks` instead of writing `localStorage` (task ids become server-generated UUIDs); the Background step empties the `tasks` table through the API instead of `localStorage.clear()`; "the task is saved / stored" checks read `GET /api/tasks` instead of `localStorage`. The Feature files of the other specs keep their wording.
 - "Another open browser tab is updated" waits for the 5-second refresh (longer assertion timeout).
 - All scenarios share one database, so Playwright runs with **one worker** (`workers: 1`). Expect a slower suite than today.
-- `playwright.config.js` starts `node server/index.js` on port 4173 instead of `python3 -m http.server`.
+- `playwright.config.js` starts `node server/index.js` on port 4173 (`E2E_PORT` overrides it) instead of `python3 -m http.server`.
 - Tests need a reachable PostgreSQL (`DATABASE_URL`). Locally: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=taskmanager postgres:16`. In CI the `e2e` job gets a `postgres:16` service container.
 
 ## 9. Non-functional

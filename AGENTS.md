@@ -30,7 +30,8 @@ Guidance for AI coding agents working in this repository.
   then `npm install` and `npm start` (http://localhost:3000). Opening `index.html` directly no longer works.
 - Test: PostgreSQL running, `npm install`, `npx playwright install chromium`, then `npm run test:e2e`
   (`bddgen` generates specs into `tests/e2e/.features-gen/`, git-ignored; Playwright starts
-  `node server/index.js` on port 4173). The tests empty the `tasks` table, so never point `DATABASE_URL`
+  `node server/index.js` on port `E2E_PORT`, default 4173; sessions running in parallel need their own
+  `E2E_PORT` and `DATABASE_URL`, or they may test each other's code and empty each other's tables). The tests empty the `tasks` table, so never point `DATABASE_URL`
   at data you care about.
 - CI: `.github/workflows/e2e.yml` runs the e2e suite (with a `postgres:16` service) on pushes to `main` and on
   pull requests and uploads the Playwright report. There is no deployment: GitHub Pages cannot run the
