@@ -124,6 +124,15 @@
     });
   }
 
+  // Makes task `id` depend on `dependsOn` ('' removes the link). Resolves with false when nothing changes.
+  function setDependency(id, dependsOn) {
+    return refresh().then(function () {
+      var task = get(id);
+      if (!task || (task.dependsOn || '') === dependsOn) return false;
+      return update(id, Object.assign({}, task, { dependsOn: dependsOn }));
+    });
+  }
+
   function list() {
     return cache.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) {
@@ -218,6 +227,7 @@
     create: create,
     update: update,
     reschedule: reschedule,
+    setDependency: setDependency,
     list: list,
     column: column,
     move: move,

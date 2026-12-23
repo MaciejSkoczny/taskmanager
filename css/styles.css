@@ -100,11 +100,45 @@ body {
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.chip.todo { background: #e1f0ff; color: #0057b8; }
-.chip.in-progress { background: #ffe9e2; color: #b3401c; }
-.chip.done { background: #eee9ff; color: #5f33e1; }
+.chip.todo, .gantt-bar.todo { background: #e1f0ff; color: #0057b8; }
+.chip.in-progress, .gantt-bar.in-progress { background: #ffe9e2; color: #b3401c; }
+.chip.done, .gantt-bar.done { background: #eee9ff; color: #5f33e1; }
 .chip.selected { outline: 2px solid var(--primary); outline-offset: 1px; }
 .legend { list-style: none; display: flex; gap: 0.75rem; padding: 0; margin: 0.75rem 0 0; }
+
+.layout > * { min-width: 0; }
+.gantt { display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.gantt-names { list-style: none; margin: 0; padding: 40px 0 0; flex: 0 0 7rem; min-width: 0; border-right: 1px solid var(--border); }
+.gantt-names li { height: 36px; line-height: 36px; padding-right: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.gantt-names li.selected, .gantt-row.selected { background: var(--selected); }
+@media (min-width: 768px) { .gantt-names { flex-basis: 10rem; } }
+.gantt-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.gantt-scroll:focus-visible { outline-offset: -3px; }
+.gantt-canvas { position: relative; }
+.gantt-head { position: relative; height: 40px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 0.8rem; }
+.gantt-month { position: absolute; top: 0; font-weight: 600; white-space: nowrap; }
+.gantt-month span { position: sticky; left: 0; display: inline-block; padding: 0 0.25rem; }
+.gantt-day { position: absolute; bottom: 0; width: 32px; text-align: center; }
+.gantt-body { position: relative; }
+.gantt-weekend { position: absolute; top: 0; bottom: 0; width: 32px; background: var(--bg); }
+.gantt-row { position: absolute; left: 0; right: 0; height: 36px; border-bottom: 1px solid var(--border); }
+.gantt-row.selected { opacity: 0.6; }
+.gantt-row.drop-row { outline: 2px dashed var(--primary); outline-offset: -2px; }
+.gantt-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); }
+.gantt-arrows { position: absolute; top: 0; left: 0; pointer-events: none; }
+.gantt-arrows marker path { fill: var(--muted); }
+.gantt-arrow .line { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.gantt-arrow .hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: pointer; }
+.gantt-arrow:hover .line { stroke: var(--danger); stroke-width: 2.5; }
+.gantt-item { position: absolute; height: 36px; padding: 6px 0; }
+.gantt-bar { display: block; width: 100%; height: 24px; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 7px; font: inherit; font-size: 0.8rem; line-height: 22px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; }
+.gantt-bar.selected { outline: 2px solid var(--primary); outline-offset: 1px; }
+.gantt-handle { position: absolute; top: 6px; height: 24px; width: 7px; cursor: ew-resize; }
+.gantt-handle.start { left: 0; }
+.gantt-handle.end { right: 0; }
+.gantt-link { position: absolute; top: 12px; right: -12px; width: 12px; height: 12px; border: 2px solid var(--primary); border-radius: 50%; background: var(--surface); cursor: crosshair; opacity: 0; }
+.gantt-item:hover .gantt-link, .gantt-item:focus-within .gantt-link { opacity: 1; }
+.details-edit { margin-top: 0.75rem; }
 
 .board { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
 @media (min-width: 768px) {

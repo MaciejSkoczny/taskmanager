@@ -800,3 +800,159 @@ Then('the returned task runs from {string} to {string}', async ({ ctx }, startDa
 Then('the response has the error {string} for {string}', async ({ ctx }, message, field) => {
   expect(ctx.body.errors[field]).toBe(message);
 });
+
+// ---- Gantt ----
+const ganttBar = (page, title) => page.locator('#gantt .gantt-item', { has: page.getByText(title, { exact: true }) }).locator('.gantt-bar');
+const ganttItem = (page, title) => page.locator('#gantt .gantt-item', { has: page.getByText(title, { exact: true }) });
+
+async function taskByTitle(request, title) {
+  return (await apiTasks(request)).find((t) => t.title === title);
+}
+
+async function arrow(page, request, from, to) {
+  const a = await taskByTitle(request, from);
+  const b = await taskByTitle(request, to);
+  return page.locator(`#gantt .gantt-arrow[data-from="${a.id}"][data-to="${b.id}"]`);
+}
+
+async function centre(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function dragBetween(page, from, to) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+async function dragByDays(page, locator, days) {
+  const from = await centre(locator);
+  await dragBetween(page, from, { x: from.x + days * 32, y: from.y });
+}
+
+Then('the Gantt chart lists the tasks in order {string}', async ({ page }, titles) => {
+  await expect(page.locator('#gantt .gantt-names li')).toHaveText(titles.split(', '));
+});
+
+Then('the Gantt view shows the text {string}', async ({ page }, text) => {
+  await expect(page.locator('#gantt').getByText(text, { exact: true })).toBeVisible();
+});
+
+Then('the Gantt bar of {string} runs from {string} to {string}', async ({ page }, title, from, to) => {
+  // Longer than the app's 5 s refresh, which is how a change made elsewhere arrives.
+  await expect(ganttBar(page, title)).toHaveAttribute('data-start', from, { timeout: 8000 });
+  await expect(ganttBar(page, title)).toHaveAttribute('data-end', to);
+});
+
+Then('the timeline runs from {string} to {string}', async ({ page }, from, to) => {
+  await expect(page.locator('#gantt .gantt-scroll')).toHaveAttribute('data-from', from);
+  await expect(page.locator('#gantt .gantt-scroll')).toHaveAttribute('data-to', to);
+});
+
+Then('today is marked in the timeline', async ({ page }) => {
+  await expect(page.locator('#gantt .gantt-today')).toHaveAttribute('data-date', '2026-12-16');
+});
+
+Then('the chart has an arrow from {string} to {string}', async ({ page, request }, from, to) => {
+  await expect(await arrow(page, request, from, to)).toHaveCount(1);
+});
+
+Then('the chart has {int} arrow(s)', async ({ page }, count) => {
+  await expect(page.locator('#gantt .gantt-bar').first()).toBeVisible();
+  await expect(page.locator('#gantt .gantt-arrow')).toHaveCount(count);
+});
+
+Then('the Gantt bar of {string} is described as depending on {string}', async ({ page }, title, other) => {
+  await expect(ganttBar(page, title)).toHaveAttribute('aria-label', new RegExp(`depends on ${other}$`));
+});
+
+Then('the Gantt bar of {string} has the {string} colour', async ({ page }, title, status) => {
+  await expect(ganttBar(page, title)).toHaveClass(new RegExp(`\\b${STATUS_COLOURS[status].cls}\\b`));
+  await expect(ganttBar(page, title)).toHaveCSS('background-color', STATUS_COLOURS[status].bg);
+});
+
+When('I click the Gantt bar of {string}', async ({ page }, title) => {
+  await ganttBar(page, title).click();
+});
+
+When('I double click the Gantt bar of {string}', async ({ page }, title) => {
+  await ganttBar(page, title).dblclick();
+});
+
+When('the due date of the task {string} is changed to {string} elsewhere', async ({ request }, title, dueDate) => {
+  const task = await taskByTitle(request, title);
+  const res = await request.put(`/api/tasks/${task.id}`, { data: { ...task, dueDate } });
+  expect(res.status()).toBe(200);
+});
+
+When('I drag the Gantt bar of {string} by {int} days', async ({ page }, title, days) => {
+  await dragByDays(page, ganttBar(page, title), days);
+});
+
+When(/^I drag the (start|end) of the Gantt bar of "(.*)" by (-?\d+) days$/, async ({ page }, edge, title, days) => {
+  await dragByDays(page, ganttItem(page, title).locator(`.gantt-handle.${edge}`), Number(days));
+});
+
+When('I drag the link handle of {string} onto the Gantt bar of {string}', async ({ page }, from, to) => {
+  await ganttItem(page, from).hover();
+  const start = await centre(ganttItem(page, from).locator('.gantt-link'));
+  const box = await ganttBar(page, to).boundingBox();
+  await dragBetween(page, start, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+});
+
+When(/^I press (\S+) on the Gantt bar of "(.*)"$/, async ({ page }, key, title) => {
+  await ganttBar(page, title).press(key);
+});
+
+When('I click the arrow from {string} to {string}', async ({ page, request }, from, to) => {
+  const line = (await arrow(page, request, from, to)).locator('.hit');
+  await expect(line).toHaveCount(1);
+  // The middle of the bounding box is not on the line: find a point of the line that is uncovered.
+  const point = await line.evaluate((path) => {
+    path.closest('.gantt-arrow').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    for (let at = 0; at <= path.getTotalLength(); at += 2) {
+      const p = path.getPointAtLength(at).matrixTransform(path.getScreenCTM());
+      if (document.elementFromPoint(p.x, p.y) === path) return { x: p.x, y: p.y };
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point.x, point.y);
+});
+
+When('I confirm removing the dependency', async ({ page }) => {
+  await page.locator('#unlink-dialog').getByRole('button', { name: 'Remove' }).click();
+});
+
+When('I cancel removing the dependency', async ({ page }) => {
+  await page.locator('#unlink-dialog').getByRole('button', { name: 'Cancel' }).click();
+});
+
+When('I click Edit in the task details', async ({ page }) => {
+  await page.locator('#task-details').getByRole('button', { name: 'Edit' }).click();
+});
+
+When('I change the status to {string} and save', async ({ page }, status) => {
+  await page.getByLabel('Status', { exact: true }).selectOption(status);
+  await submit(page);
+});
+
+When('I save the task', async ({ page }) => {
+  await submit(page);
+  await expect(page.locator('#task-dialog')).toBeHidden();
+});
+
+Then('the task {string} is stored as depending on {string}', async ({ request }, title, other) => {
+  await expect.poll(async () => (await taskByTitle(request, title)).dependsOn).toBe((await taskByTitle(request, other)).id);
+});
+
+Then('the task {string} is stored with no dependency', async ({ request }, title) => {
+  await expect.poll(async () => (await taskByTitle(request, title)).dependsOn).toBe('');
+});
+
+Then('the task {string} is stored with status {string}', async ({ request }, title, status) => {
+  await expect.poll(async () => (await taskByTitle(request, title)).status).toBe(status);
+});
