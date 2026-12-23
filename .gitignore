@@ -4,3 +4,4 @@ test-results/
 tests/e2e/.features-gen/
 .env
 .env.*
+.claude/worktrees/

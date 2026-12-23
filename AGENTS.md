@@ -113,8 +113,11 @@ namespaces exposed on `window`. The server code under `server/` is ESM.
 
 ## Conventions
 
-- New features: use the `newfeature-workflow` skill (branch, Gherkin, spec, user review, build,
-  run, tests). Work on a `feature/<name>` branch, never directly on `main`.
+- New features: use the `newfeature-workflow` skill (worktree, Gherkin, spec, user review, build,
+  run, tests). Work on a `feature/<name>` branch in its own git worktree (`.claude/worktrees/<name>`,
+  git-ignored), never directly on `main`.
+- In a worktree, never check out `main`. Work on your own branch and update it from `origin/main`
+  (`git fetch origin`, then bring `origin/main` into your branch).
 - Bug fixes: use the `bugfix-workflow` skill (failing test first, root cause, user review,
   minimal fix). Work on a `fix/<name>` branch or the current non-`main` branch.
 - Commit only when asked; for features, in three commits: Gherkin, spec, then implementation with tests.

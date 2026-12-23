@@ -1,16 +1,19 @@
 ---
 name: newfeature-workflow
-description: Use when creating a new feature or changing behaviour in this task manager. Spec-first workflow - branch, Gherkin user story, technical spec, user review, build, run, e2e tests.
+description: Use when creating a new feature or changing behaviour in this task manager. Spec-first workflow - git worktree, Gherkin user story, technical spec, user review, build, run, e2e tests.
 ---
 
 # New feature workflow
 
 Follow these steps in order. Do not skip ahead, and stop at step 5 until the user approves.
 
-## 1. Create a branch
-- Start from an up-to-date `main` with a clean working tree.
-- `git checkout -b feature/<feature-name>` (kebab-case, short).
-- Never work directly on `main`.
+## 1. Create a worktree
+- Start from an up-to-date `main`.
+- From the repository root: `git worktree add .claude/worktrees/<feature-name> -b feature/<feature-name> main` (kebab-case, short).
+- `cd` into the worktree and do all later steps there: read, edit, run, test and commit. Use paths inside the worktree, not the main checkout.
+- Do not switch branches in the main checkout (no `git checkout` / `git switch`), and never work directly on `main`.
+- Run `npm install` in the new worktree.
+- If the worktree or branch already exists (see `git worktree list`), continue in it instead of creating another.
 
 ## 2. Review existing user stories
 - Read every `.feature` file under `specs/` (currently `specs/start/taskadmin.feature`).
@@ -44,9 +47,11 @@ Follow these steps in order. Do not skip ahead, and stop at step 5 until the use
 ## 8. Create tests from the user story
 - Add or update step definitions in `tests/e2e/steps.js` so each Gherkin scenario is executable.
 - Use `npm run test:e2e` (`bddgen` + Playwright). All scenarios must pass, old and new.
+- Worktrees share the test port (4173) and the database. Run one test suite at a time, and stop any server already on port 4173 first; Playwright would reuse it and test another checkout's code.
 - Prefer deterministic tests (e.g. `page.clock.setFixedTime` for dates, exact label matching).
 - If a test fails, find out whether the test or the app is wrong and fix the cause.
 
 ## Finish
 - Commit only when the user asks, in three commits: Gherkin, spec, then implementation with tests. End messages with the Co-Authored-By trailer from the session's attribution rules.
-- Merge to `main` and push only when asked. Pushing to `main` runs CI and deploys to GitHub Pages if the tests pass.
+- Merge to `main` (from the main checkout) and push only when asked. Pushing to `main` runs CI and deploys to GitHub Pages if the tests pass.
+- After the merge, ask before running `git worktree remove .claude/worktrees/<feature-name>`. It also deletes ignored files there (such as `.env`), so check for any worth keeping.
