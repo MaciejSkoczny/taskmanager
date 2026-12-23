@@ -76,6 +76,15 @@ body {
 .cal-table td.empty { background: var(--bg); }
 .cal-table td.today { background: var(--primary-tint); border-color: var(--primary); }
 .cal-day { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.chip-wrap { position: relative; }
+.chip-wrap.has-start .chip { padding-left: 0.6rem; }
+.chip-wrap.has-end .chip { padding-right: 0.6rem; }
+.cal-handle { position: absolute; top: 2px; bottom: 0; width: 0.5rem; cursor: ew-resize; }
+.cal-handle::after { content: ""; position: absolute; top: 25%; bottom: 25%; left: 3px; width: 2px; background: var(--muted); opacity: 0.6; }
+.cal-handle.start { left: 0; }
+.cal-handle.end { right: 0; }
+.cal-table td.drop-day { outline: 2px dashed var(--primary); outline-offset: -2px; }
+.chip[draggable="true"] { cursor: grab; }
 .chip {
   display: block;
   width: 100%;
