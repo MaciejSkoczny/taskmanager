@@ -20,8 +20,18 @@
 
   // The calendar drag in progress: { id, mode, from }. Kept here because turning the month redraws the chips.
   var calDrag = null;
-  // Date changes are saved one after the other, so quick key presses add up.
-  var calSaving = Promise.resolve();
+  // Changes made by dragging or keys are saved one after the other, so quick key presses add up.
+  var saving = Promise.resolve();
+
+  var DAY_W = 32;
+  var ROW_H = 36;
+  var GANTT_DRAG = 'application/x-gantt-task';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  // The Gantt drag in progress: { id, mode: 'move' | 'start' | 'end' | 'link', x, node }.
+  var ganttDrag = null;
+  var ganttStale = false;
+  var ganttShowToday = false;
+  var unlinkingId = null;
 
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
@@ -115,6 +125,12 @@
     var dependency = window.Tasks.get(task.dependsOn);
     row('Depends on', document.createTextNode(dependency ? dependency.title : 'None'));
     detailsEl.appendChild(dl);
+    if (currentView === 'gantt') {
+      var edit = el('button', 'btn small details-edit', 'Edit');
+      edit.type = 'button';
+      edit.addEventListener('click', function () { startEdit(task.id); });
+      detailsEl.appendChild(edit);
+    }
   }
 
   function clearDayMarks() {
@@ -170,24 +186,33 @@
     return wrap;
   }
 
-  // Saves new dates and redraws. Resolves with the saved task, or false when nothing was saved.
-  function reschedule(id, mode, days) {
-    calSaving = calSaving.then(function () {
-      return window.Tasks.reschedule(id, mode, days).then(function (task) {
+  // Runs a change after the ones before it, then redraws. Resolves with the saved task, or false.
+  function save(id, change) {
+    saving = saving.then(function () {
+      return change().then(function (task) {
         showAppError('');
         if (task) selectedId = id;
         render();
         if (task) {
-          document.getElementById('calendar-status').textContent = task.title + ': start ' + task.startDate +
-            (task.dueDate ? ', due ' + task.dueDate : ', no due date');
+          document.getElementById(currentView === 'gantt' ? 'gantt-status' : 'calendar-status').textContent =
+            task.title + ': start ' + task.startDate + (task.dueDate ? ', due ' + task.dueDate : ', no due date');
         }
         return task;
       }, function (e) {
-        showAppError(e.message);
+        var errors = e.validation || {};
+        showAppError(errors.dependsOn || errors.status || e.message);
         return false;
       });
     });
-    return calSaving;
+    return saving;
+  }
+
+  function reschedule(id, mode, days) {
+    return save(id, function () { return window.Tasks.reschedule(id, mode, days); });
+  }
+
+  function setDependency(id, dependsOn) {
+    return save(id, function () { return window.Tasks.setDependency(id, dependsOn); });
   }
 
   function addDayDropHandlers(td, date) {
@@ -441,8 +466,273 @@
     });
   }
 
+  // Selects without redrawing the chart, so that a double click reaches the same bar.
+  function selectInGantt(id) {
+    selectedId = id;
+    document.querySelectorAll('#gantt [data-row]').forEach(function (node) {
+      node.classList.toggle('selected', node.getAttribute('data-row') === id);
+    });
+    renderDetails();
+  }
+
+  function startGanttDrag(node, id, mode) {
+    node.draggable = true;
+    node.addEventListener('dragstart', function (e) {
+      var body = node.closest('.gantt-body');
+      e.dataTransfer.setData(GANTT_DRAG, id);
+      e.dataTransfer.effectAllowed = 'move';
+      ganttDrag = { id: id, mode: mode, x: e.clientX - body.getBoundingClientRect().left, node: node };
+    });
+    node.addEventListener('dragend', function () {
+      ganttDrag = null;
+      clearRowMarks();
+      if (ganttStale) render();
+    });
+  }
+
+  function clearRowMarks() {
+    document.querySelectorAll('#gantt .drop-row').forEach(function (node) {
+      node.classList.remove('drop-row');
+    });
+  }
+
+  function addGanttDropHandlers(body, rows) {
+    function rowAt(e) {
+      return rows[Math.floor((e.clientY - body.getBoundingClientRect().top) / ROW_H)];
+    }
+    body.addEventListener('dragover', function (e) {
+      if (!ganttDrag || e.dataTransfer.types.indexOf(GANTT_DRAG) === -1) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (ganttDrag.mode !== 'link') return;
+      clearRowMarks();
+      var row = rowAt(e);
+      if (row && row.task.id !== ganttDrag.id) {
+        body.querySelector('.gantt-row[data-row="' + CSS.escape(row.task.id) + '"]').classList.add('drop-row');
+      }
+    });
+    body.addEventListener('drop', function (e) {
+      if (!ganttDrag || e.dataTransfer.types.indexOf(GANTT_DRAG) === -1) return;
+      e.preventDefault();
+      var drag = ganttDrag;
+      ganttDrag = null;
+      clearRowMarks();
+      if (drag.mode === 'link') {
+        var row = rowAt(e);
+        if (row && row.task.id !== drag.id) setDependency(row.task.id, drag.id);
+        return;
+      }
+      var days = Math.round((e.clientX - body.getBoundingClientRect().left - drag.x) / DAY_W);
+      if (days) reschedule(drag.id, drag.mode, days);
+    });
+  }
+
+  function onBarKey(e, task) {
+    var steps = { ArrowLeft: -1, ArrowRight: 1 };
+    if (!e.shiftKey || e.ctrlKey || e.metaKey || !Object.prototype.hasOwnProperty.call(steps, e.key)) return;
+    e.preventDefault();
+    reschedule(task.id, e.altKey ? 'end' : 'move', steps[e.key]);
+  }
+
+  function ganttBar(task, row, from) {
+    var end = window.Gantt.endOf(task);
+    var item = el('div', 'gantt-item');
+    item.style.left = window.Calendar.daysBetween(from, task.startDate) * DAY_W + 'px';
+    item.style.width = (window.Calendar.daysBetween(task.startDate, end) + 1) * DAY_W + 'px';
+    item.style.top = row * ROW_H + 'px';
+
+    var bar = el('button', 'gantt-bar ' + statusClass(task.status), task.title);
+    bar.type = 'button';
+    bar.setAttribute('data-id', task.id);
+    bar.setAttribute('data-row', task.id);
+    bar.setAttribute('data-start', task.startDate);
+    bar.setAttribute('data-end', end);
+    if (task.id === selectedId) bar.classList.add('selected');
+    var dependency = window.Tasks.get(task.dependsOn);
+    var label = task.title + ', ' + task.status + ', ' + task.startDate + ' to ' + end +
+      (dependency ? ', depends on ' + dependency.title : '');
+    bar.setAttribute('aria-label', label);
+    bar.setAttribute('aria-describedby', 'gantt-hint');
+    bar.title = label;
+    bar.addEventListener('click', function () { selectInGantt(task.id); });
+    bar.addEventListener('dblclick', function () { startEdit(task.id); });
+    bar.addEventListener('keydown', function (e) { onBarKey(e, task); });
+    startGanttDrag(bar, task.id, 'move');
+    item.appendChild(bar);
+
+    [['start', 'gantt-handle start', 'Drag to change the start date'],
+     ['end', 'gantt-handle end', 'Drag to change the due date'],
+     ['link', 'gantt-link', 'Drag onto a task to make it depend on ' + task.title]].forEach(function (h) {
+      var node = el('span', h[1]);
+      node.setAttribute('aria-hidden', 'true');
+      node.title = h[2];
+      startGanttDrag(node, task.id, h[0]);
+      item.appendChild(node);
+    });
+    return item;
+  }
+
+  function svg(tag, attributes) {
+    var node = document.createElementNS(SVG_NS, tag);
+    Object.keys(attributes).forEach(function (name) { node.setAttribute(name, attributes[name]); });
+    return node;
+  }
+
+  // Elbow lines from the end of a task to the start of each task that depends on it.
+  function ganttArrows(rows, from, width) {
+    var layer = svg('svg', { 'class': 'gantt-arrows', width: width, height: rows.length * ROW_H, 'aria-hidden': 'true' });
+    var marker = svg('marker', { id: 'gantt-head', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' });
+    marker.appendChild(svg('path', { d: 'M0 0L8 4L0 8z' }));
+    layer.appendChild(svg('defs', {})).appendChild(marker);
+
+    var index = {};
+    rows.forEach(function (row, i) { index[row.task.id] = i; });
+    rows.forEach(function (row, i) {
+      var task = row.task;
+      if (!(task.dependsOn in index)) return;
+      var other = rows[index[task.dependsOn]].task;
+      var x1 = (window.Calendar.daysBetween(from, window.Gantt.endOf(other)) + 1) * DAY_W;
+      var x2 = window.Calendar.daysBetween(from, task.startDate) * DAY_W;
+      var y1 = index[other.id] * ROW_H + ROW_H / 2;
+      var y2 = i * ROW_H + ROW_H / 2;
+      // Too close (or overlapping) for a single bend: go back between the two rows.
+      var d = x2 - x1 >= 16
+        ? 'M' + x1 + ' ' + y1 + 'H' + (x1 + 8) + 'V' + y2 + 'H' + x2
+        : 'M' + x1 + ' ' + y1 + 'H' + (x1 + 8) + 'V' + (y2 + (y1 < y2 ? -ROW_H / 2 : ROW_H / 2)) +
+          'H' + (x2 - 10) + 'V' + y2 + 'H' + x2;
+      var group = svg('g', { 'class': 'gantt-arrow', 'data-from': other.id, 'data-to': task.id });
+      group.appendChild(svg('path', { 'class': 'line', d: d, 'marker-end': 'url(#gantt-head)' }));
+      var hit = group.appendChild(svg('path', { 'class': 'hit', d: d }));
+      hit.appendChild(svg('title', {})).textContent = 'Remove the dependency of ' + task.title + ' on ' + other.title;
+      hit.addEventListener('click', function () { askUnlink(task, other); });
+      layer.appendChild(group);
+    });
+    return layer;
+  }
+
+  function askUnlink(task, other) {
+    unlinkingId = task.id;
+    document.getElementById('unlink-text').textContent = 'Remove the dependency of ' + task.title + ' on ' + other.title + '?';
+    document.getElementById('unlink-dialog').showModal();
+  }
+
+  function ganttHeader(from, days) {
+    var head = el('div', 'gantt-head');
+    head.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < days; i++) {
+      var date = window.Calendar.addDays(from, i);
+      var day = Number(date.slice(8));
+      if (i === 0 || day === 1) {
+        var year = Number(date.slice(0, 4));
+        var monthIndex = Number(date.slice(5, 7)) - 1;
+        var after = window.Calendar.addMonths(year, monthIndex, 1);
+        var nextFirst = after.year + '-' + (after.month < 9 ? '0' : '') + (after.month + 1) + '-01';
+        var length = Math.min(window.Calendar.daysBetween(date, nextFirst), days - i);
+        // A few days at either end have no room for the name.
+        if (length >= 4) {
+          var month = el('span', 'gantt-month');
+          month.style.left = i * DAY_W + 'px';
+          month.style.width = length * DAY_W + 'px';
+          // The name stays in view while its month is scrolled through.
+          month.appendChild(el('span', null, window.Calendar.monthLabel(year, monthIndex)));
+          head.appendChild(month);
+        }
+      }
+      var cell = el('span', 'gantt-day', String(day));
+      cell.style.left = i * DAY_W + 'px';
+      head.appendChild(cell);
+    }
+    return head;
+  }
+
+  function renderGantt() {
+    var container = document.getElementById('gantt');
+    var tasks = window.Tasks.list();
+    var oldScroll = container.querySelector('.gantt-scroll');
+    var focused = container.contains(document.activeElement) ? document.activeElement : null;
+    var focusedId = focused && focused.getAttribute('data-id');
+    var scrollFocused = focused !== null && focused === oldScroll;
+    var left = oldScroll ? oldScroll.scrollLeft : 0;
+    var oldFrom = oldScroll && oldScroll.getAttribute('data-from');
+    container.textContent = '';
+    ganttStale = false;
+    if (!tasks.length) {
+      container.appendChild(el('p', 'muted', 'No tasks yet'));
+      return;
+    }
+
+    var todayStr = today();
+    var range = window.Gantt.range(tasks, todayStr);
+    var days = window.Calendar.daysBetween(range.from, range.to) + 1;
+    var rows = window.Gantt.rows(tasks);
+
+    var chart = el('div', 'gantt');
+    var names = el('ul', 'gantt-names');
+    names.setAttribute('aria-label', 'Tasks');
+    rows.forEach(function (row) {
+      var li = el('li', row.task.id === selectedId ? 'selected' : '', row.task.title);
+      li.setAttribute('data-row', row.task.id);
+      li.style.paddingLeft = 0.25 + row.depth * 0.75 + 'rem';
+      li.title = row.task.title;
+      li.addEventListener('click', function () { selectInGantt(row.task.id); });
+      names.appendChild(li);
+    });
+    chart.appendChild(names);
+
+    var scroll = el('div', 'gantt-scroll');
+    scroll.tabIndex = 0;
+    scroll.setAttribute('role', 'region');
+    scroll.setAttribute('aria-label', 'Timeline');
+    scroll.setAttribute('data-from', range.from);
+    scroll.setAttribute('data-to', range.to);
+    var canvas = el('div', 'gantt-canvas');
+    canvas.style.width = days * DAY_W + 'px';
+    canvas.appendChild(ganttHeader(range.from, days));
+
+    var body = el('div', 'gantt-body');
+    body.style.height = rows.length * ROW_H + 'px';
+    for (var i = 0; i < days; i++) {
+      var date = window.Calendar.addDays(range.from, i);
+      if (window.Gantt.weekday(date) < 5) continue;
+      var weekend = el('div', 'gantt-weekend');
+      weekend.style.left = i * DAY_W + 'px';
+      body.appendChild(weekend);
+    }
+    rows.forEach(function (row, i) {
+      var line = el('div', 'gantt-row' + (row.task.id === selectedId ? ' selected' : ''));
+      line.setAttribute('data-row', row.task.id);
+      line.style.top = i * ROW_H + 'px';
+      body.appendChild(line);
+    });
+    var now = el('div', 'gantt-today');
+    now.setAttribute('data-date', todayStr);
+    now.style.left = (window.Calendar.daysBetween(range.from, todayStr) + 0.5) * DAY_W + 'px';
+    body.appendChild(now);
+    body.appendChild(ganttArrows(rows, range.from, days * DAY_W));
+    rows.forEach(function (row, i) { body.appendChild(ganttBar(row.task, i, range.from)); });
+    addGanttDropHandlers(body, rows);
+
+    canvas.appendChild(body);
+    scroll.appendChild(canvas);
+    chart.appendChild(scroll);
+    container.appendChild(chart);
+
+    if (ganttShowToday || !oldFrom) {
+      scroll.scrollLeft = (window.Calendar.daysBetween(range.from, todayStr) - 3) * DAY_W;
+      ganttShowToday = false;
+    } else {
+      // Keep the same days in view when the timeline has grown or shrunk at its start.
+      scroll.scrollLeft = left + window.Calendar.daysBetween(range.from, oldFrom) * DAY_W;
+    }
+    if (focusedId) {
+      var bar = container.querySelector('.gantt-bar[data-id="' + CSS.escape(focusedId) + '"]');
+      if (bar) bar.focus();
+    } else if (scrollFocused) scroll.focus({ preventScroll: true });
+  }
+
   function render() {
-    if (currentView === 'calendar') renderCalendar();
+    if (currentView === 'gantt') renderGantt();
+    else if (currentView === 'calendar') renderCalendar();
     else if (currentView === 'board') renderBoard();
     else renderList();
     renderDetails();
@@ -453,10 +743,13 @@
     document.getElementById('list-panel').hidden = view !== 'list';
     document.getElementById('calendar-panel').hidden = view !== 'calendar';
     document.getElementById('board-panel').hidden = view !== 'board';
+    document.getElementById('gantt-panel').hidden = view !== 'gantt';
+    ganttShowToday = view === 'gantt';
     document.getElementById('layout').classList.toggle('wide', view !== 'list');
     document.getElementById('view-list').setAttribute('aria-pressed', String(view === 'list'));
     document.getElementById('view-calendar').setAttribute('aria-pressed', String(view === 'calendar'));
     document.getElementById('view-board').setAttribute('aria-pressed', String(view === 'board'));
+    document.getElementById('view-gantt').setAttribute('aria-pressed', String(view === 'gantt'));
     render();
   }
 
@@ -508,7 +801,10 @@
   function reload() {
     return window.Tasks.refresh().then(function (changed) {
       showAppError('');
-      if (changed) render();
+      if (!changed) return;
+      // Redrawing would take away what is being dragged; dragend catches up.
+      if (ganttDrag && document.contains(ganttDrag.node)) ganttStale = true;
+      else render();
     }, function (e) {
       showAppError(e.message);
     });
@@ -665,6 +961,17 @@
     document.getElementById('cal-prev').addEventListener('click', function () { shiftMonth(-1); });
     document.getElementById('cal-next').addEventListener('click', function () { shiftMonth(1); });
     document.getElementById('cal-today').addEventListener('click', function () { goToToday(); renderCalendar(); });
+    document.getElementById('view-gantt').addEventListener('click', function () { setView('gantt'); });
+    document.getElementById('confirm-unlink').addEventListener('click', function () {
+      document.getElementById('unlink-dialog').close();
+      var id = unlinkingId;
+      unlinkingId = null;
+      if (id) setDependency(id, '');
+    });
+    document.getElementById('cancel-unlink').addEventListener('click', function () {
+      unlinkingId = null;
+      document.getElementById('unlink-dialog').close();
+    });
     turnMonthOnDragOver(document.getElementById('cal-prev'), -1);
     turnMonthOnDragOver(document.getElementById('cal-next'), 1);
     document.getElementById('confirm-delete').addEventListener('click', function () {
