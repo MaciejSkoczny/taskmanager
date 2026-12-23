@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   story_points integer NOT NULL CHECK (story_points IN (1,2,3,5,8,13,21)),
   board_order  integer,                     -- NULL until placed on the Kanban board
   created_at   timestamptz NOT NULL DEFAULT now(),
+  -- depends_on is added by ALTER TABLE, see specs/task-dependencies/spec.md
   CHECK (due_date IS NULL OR due_date >= start_date)
 );
 ```
@@ -58,7 +59,7 @@ Board order: `board_order integer` (nullable) is added to the table; it is set o
 
 ```json
 { "id": "uuid", "title": "…", "startDate": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD or \"\"",
-  "description": "…", "status": "To Do | In Progress | Done", "storyPoints": 1 }
+  "description": "…", "status": "To Do | In Progress | Done", "storyPoints": 1, "dependsOn": "uuid or \"\"" }
 ```
 
 `date` columns are returned as plain `YYYY-MM-DD` strings (no timezone shifting); `due_date` NULL maps to `""`.
@@ -77,6 +78,7 @@ Board order: `board_order integer` (nullable) is added to the table; it is set o
 
 - Move: same semantics as `Tasks.move` in `js/tasks.js` today: the task gets the target status and is placed at `index` (clamped); every task of that column gets a `boardOrder` equal to its position; one SQL transaction. Unordered tasks of a column follow ordered ones, by start date. Moving to the same place changes nothing and still answers `200`. Invalid `status` or non-integer `index` → `400`.
 - Validation errors: `400` with `{ "error": "Validation failed", "errors": { "<field>": "<message>" } }`. Rules and messages are those of `Tasks.validate` in `js/tasks.js` (title required/max 100, startDate required and real date, dueDate real date and not before startDate, status in the list, storyPoints required and Fibonacci, description max 500). `status` defaults to `"To Do"` when omitted. `storyPoints` is accepted as a number or a numeric string. `id` in a body is ignored.
+- Dependencies (`dependsOn`): extra rules, date adjustments and errors are in `specs/task-dependencies/spec.md`.
 - Malformed JSON body: `400` `{ "error": "Malformed JSON" }`.
 - An `{id}` that is not a UUID is answered `404` (never a database error).
 - Unknown `/api/*` paths: `404` JSON `{ "error": "Not found" }`.
