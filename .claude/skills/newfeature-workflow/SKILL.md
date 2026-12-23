@@ -47,7 +47,7 @@ Follow these steps in order. Do not skip ahead, and stop at step 5 until the use
 ## 8. Create tests from the user story
 - Add or update step definitions in `tests/e2e/steps.js` so each Gherkin scenario is executable.
 - Use `npm run test:e2e` (`bddgen` + Playwright). All scenarios must pass, old and new.
-- Worktrees share the test port (4173) and the database. Run one test suite at a time, and stop any server already on port 4173 first; Playwright would reuse it and test another checkout's code.
+- Other sessions may be testing in other worktrees. Use your own free port (`E2E_PORT=<port>`, default 4173) and your own database (`DATABASE_URL`). Playwright reuses a server already on the port and would test another checkout's code, so check it is free first. Do not stop other sessions' servers.
 - Prefer deterministic tests (e.g. `page.clock.setFixedTime` for dates, exact label matching).
 - If a test fails, find out whether the test or the app is wrong and fix the cause.
 

@@ -92,6 +92,12 @@
         <select id="storyPoints" name="storyPoints" required aria-describedby="storyPoints-error"></select>
         <p class="error" id="storyPoints-error" aria-live="polite"></p>
       </div>
+      <div class="field">
+        <label for="dependsOn">Depends on</label>
+        <select id="dependsOn" name="dependsOn" aria-describedby="dependsOn-hint dependsOn-error"></select>
+        <p class="muted hint" id="dependsOn-hint" aria-live="polite"></p>
+        <p class="error" id="dependsOn-error" aria-live="polite"></p>
+      </div>
       <p class="error" id="form-error" aria-live="polite"></p>
       <button type="submit" class="btn primary" id="submit-btn">Add task</button>
       <button type="button" class="btn" id="cancel-edit">Cancel</button>

@@ -25,7 +25,7 @@
 
   var submitBtn, cancelBtn, formHeading, taskDialog;
   var form, listEl, emptyEl, detailsEl, statusSelect, formError;
-  var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints'];
+  var FIELDS = ['title', 'startDate', 'dueDate', 'description', 'status', 'storyPoints', 'dependsOn'];
 
   function today() {
     var d = new Date();
@@ -112,6 +112,8 @@
     row('Description', document.createTextNode(task.description || 'No description'));
     row('Status', badge(task.status));
     row('Story points', document.createTextNode(task.storyPoints == null ? 'Not set' : String(task.storyPoints)));
+    var dependency = window.Tasks.get(task.dependsOn);
+    row('Depends on', document.createTextNode(dependency ? dependency.title : 'None'));
     detailsEl.appendChild(dl);
   }
 
@@ -313,8 +315,9 @@
       var position = cards.map(function (t) { return t.id; }).indexOf(id);
       announce(cards[position].title + ' moved to ' + column.heading + ', position ' + (position + 1) + ' of ' + cards.length);
     }, function (e) {
-      announce(e.message);
-      showAppError(e.message);
+      var message = (e.validation && e.validation.status) || e.message;
+      announce(message);
+      showAppError(message);
     });
   }
 
@@ -511,6 +514,40 @@
     });
   }
 
+  function fillDependencies(id, selected) {
+    var select = form.elements.dependsOn;
+    select.textContent = '';
+    var none = el('option', null, 'None');
+    none.value = '';
+    select.appendChild(none);
+    window.Tasks.candidates(id).forEach(function (task) {
+      var option = el('option', null, task.title);
+      option.value = task.id;
+      select.appendChild(option);
+    });
+    select.value = selected || '';
+    showDependencyHint();
+  }
+
+  function showDependencyHint() {
+    var id = form.elements.dependsOn.value;
+    var earliest = window.Tasks.earliestStart(id);
+    document.getElementById('dependsOn-hint').textContent =
+      earliest ? 'Earliest start ' + earliest + ', after ' + window.Tasks.get(id).title : '';
+    if (earliest) form.elements.startDate.min = earliest;
+    else form.elements.startDate.removeAttribute('min');
+  }
+
+  function applyDependencyDates() {
+    var start = form.elements.startDate;
+    var due = form.elements.dueDate;
+    var dates = window.Tasks.shiftedDates(start.value, due.value, form.elements.dependsOn.value);
+    if (!dates) return;
+    start.value = dates.startDate;
+    due.value = dates.dueDate;
+    showErrors({});
+  }
+
   function resetForm() {
     editingId = null;
     form.reset();
@@ -519,6 +556,7 @@
     form.elements.dueDate.value = today();
     showErrors({});
     formError.textContent = '';
+    fillDependencies(null, '');
     submitBtn.textContent = 'Add task';
     formHeading.textContent = 'Create task';
   }
@@ -535,6 +573,7 @@
     form.elements.description.value = task.description;
     form.elements.status.value = task.status;
     form.elements.storyPoints.value = task.storyPoints == null ? '' : String(task.storyPoints);
+    fillDependencies(id, task.dependsOn);
     submitBtn.textContent = 'Save changes';
     formHeading.textContent = 'Edit task';
     taskDialog.showModal();
@@ -581,7 +620,8 @@
       dueDate: form.elements.dueDate.value,
       description: form.elements.description.value,
       status: form.elements.status.value,
-      storyPoints: form.elements.storyPoints.value
+      storyPoints: form.elements.storyPoints.value,
+      dependsOn: form.elements.dependsOn.value
     };
     submitBtn.disabled = true;
     var saving = editingId ? window.Tasks.update(editingId, input) : window.Tasks.create(input);
@@ -667,6 +707,12 @@
         due.value = start;
         showDueError('');
       }
+    });
+    // Too early a start date is moved when the field is left, not while it is being typed.
+    form.elements.startDate.addEventListener('blur', applyDependencyDates);
+    form.elements.dependsOn.addEventListener('change', function () {
+      showDependencyHint();
+      applyDependencyDates();
     });
     form.addEventListener('input', function (e) {
       var name = e.target.name;

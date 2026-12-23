@@ -35,6 +35,7 @@ Task = {
   description: string, // optional, trimmed, max 500 chars
   status: string,      // one of STATUSES
   storyPoints: number  // required, one of STORY_POINTS (tasks stored before this field existed have none)
+  dependsOn: string    // id of the task this one depends on, "" when none (see specs/task-dependencies/spec.md)
   boardOrder: number   // optional, position in its Kanban column (see specs/kanban-view/spec.md)
 }
 
@@ -86,7 +87,7 @@ Main:
 ### Task form pop up (create / edit)
 The task form lives in a modal `<dialog id="task-dialog" aria-labelledby="create-heading">` and is not part of the page layout. A "New task" button in the toolbar (below the header, shared by the list and calendar views) opens it in create mode (heading "Create task"); focus moves to the Title field. "Esc" or "Cancel" closes it without saving and resets the form.
 
-Fields: Title (text, `maxlength=100`, required), Start date (date with the browser date picker, required; defaults to today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required). Submit button "Add task" ("Save changes" in edit mode).
+Fields: Title (text, `maxlength=100`, required), Start date (date with the browser date picker, required; defaults to today on create, the stored value in edit mode), Due date (date, optional, defaults to today), Description (textarea, `maxlength=500`), Status (select, default "To Do"), Story points (select: empty placeholder + 1, 2, 3, 5, 8, 13, 21; required), Depends on (select, default "None"; see `specs/task-dependencies/spec.md`). Submit button "Add task" ("Save changes" in edit mode).
 - Changing the start date to later than the due date sets the due date to the new start date. An empty due date stays empty. A due date picked earlier than the start date is still rejected.
 - Inline error message under each invalid field; errors cleared on input.
 - On success: the pop up closes, form resets, list re-renders, new task is shown as selected in details.
@@ -110,7 +111,7 @@ The same pop up and form are reused in edit mode (no separate page).
 - Delete: clicking "Delete" opens a modal confirmation dialog (`<dialog role="alertdialog">`, text `Delete task "<title>"?`, "Delete" and "Cancel" buttons) — no `window.confirm`. On confirm, task removed; if it was selected, details panel is cleared. On cancel, nothing changes.
 
 ### Task details
-Shows title, start date, due date (or "No due date"), description (or "No description"), status, story points (or "Not set") of the selected task. Empty state: "Select a task to see its details".
+Shows title, start date, due date (or "No due date"), description (or "No description"), status, story points (or "Not set"), the task it depends on (or "None") of the selected task. Empty state: "Select a task to see its details".
 
 ### Rendering rules
 - Build DOM with `createElement` / `textContent`. Never use `innerHTML` with user data (prevents XSS).

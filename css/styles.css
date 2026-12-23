@@ -188,6 +188,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="
 .error { color: var(--danger); margin: 0.25rem 0 0; min-height: 0; font-size: 0.9rem; }
 .error:empty { display: none; }
 .muted { color: var(--muted); margin: 0; }
+.hint { margin-top: 0.25rem; font-size: 0.9rem; }
 
 .btn {
   font: inherit;

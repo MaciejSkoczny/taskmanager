@@ -29,6 +29,7 @@ function rowOf(page, title) {
 
 async function seed(page, request, tasks) {
   // Created one after the other, so the creation order is the order given.
+  const ids = {};
   for (const t of tasks) {
     const res = await request.post('/api/tasks', {
       data: {
@@ -38,9 +39,11 @@ async function seed(page, request, tasks) {
         description: t.description || '',
         status: t.status || 'To Do',
         storyPoints: t.storyPoints ? Number(t.storyPoints) : 3,
+        dependsOn: t.dependsOn ? ids[t.dependsOn] : '',
       },
     });
     expect(res.status()).toBe(201);
+    ids[t.title] = (await res.json()).id;
   }
   await page.reload();
 }
@@ -80,7 +83,7 @@ Given('today is {string}', async ({ page }, date) => {
 // ---- Given: data setup ----
 Given('the following tasks exist:', async ({ page, request }, table) => {
   await seed(page, request, table.hashes().map((r) => ({
-    title: r.title, startDate: r['start date'], dueDate: r['due date'], description: r.description, status: r.status, storyPoints: r['story points'],
+    title: r.title, startDate: r['start date'], dueDate: r['due date'], description: r.description, status: r.status, storyPoints: r['story points'], dependsOn: r['depends on'],
   })));
 });
 
@@ -686,4 +689,114 @@ Given('the server does not answer API requests', async ({ page }) => {
 
 Then('I see the server error {string}', async ({ page }, message) => {
   await expect(page.locator('#form-error')).toHaveText(message);
+});
+
+// ---- Task dependencies ----
+const dependsOnField = (page) => page.getByLabel('Depends on', { exact: true });
+
+Then('the Depends on field is below the Story points field', async ({ page }) => {
+  const points = await page.getByLabel('Story points', { exact: true }).boundingBox();
+  const depends = await dependsOnField(page).boundingBox();
+  expect(depends.y).toBeGreaterThan(points.y + points.height);
+});
+
+Then('the Depends on field offers {string} and {string}', async ({ page }, a, b) => {
+  await expect(dependsOnField(page).locator('option')).toHaveText([a, b]);
+});
+
+Then('the Depends on field shows {string}', async ({ page }, text) => {
+  await expect(dependsOnField(page).locator('option:checked')).toHaveText(text);
+});
+
+When('I set the due date to {string}', async ({ page }, value) => {
+  await page.getByLabel('Due date').fill(value);
+});
+
+When('I choose the dependency {string}', async ({ page }, title) => {
+  await dependsOnField(page).selectOption({ label: title });
+});
+
+When('I leave the start date field', async ({ page }) => {
+  await page.getByLabel('Start date').blur();
+});
+
+Then('I see the hint {string}', async ({ page }, text) => {
+  await expect(page.locator('#dependsOn-hint')).toHaveText(text);
+});
+
+When('I create the task {string} that depends on {string}', async ({ page }, title, other) => {
+  await openNew(page);
+  await fillForm(page, { title, 'story points': '3' });
+  await dependsOnField(page).selectOption({ label: other });
+  await submit(page);
+});
+
+Then('the details show that it depends on {string}', async ({ page }, title) => {
+  await expect(page.locator('#task-details dd').nth(6)).toHaveText(title);
+});
+
+Then('the details show that it has no dependency', async ({ page }) => {
+  await expect(page.locator('#task-details dd').nth(6)).toHaveText('None');
+});
+
+When('I change the due date of the task {string} to {string}', async ({ page }, title, value) => {
+  await openEdit(page, title);
+  await page.getByLabel('Due date').fill(value);
+  await submit(page);
+  await expect(page.locator('#task-dialog')).not.toBeVisible();
+});
+
+When('I change the status of the task {string} to {string}', async ({ page }, title, status) => {
+  await openEdit(page, title);
+  await page.getByLabel('Status', { exact: true }).selectOption(status);
+  await submit(page);
+});
+
+Then('the task {string} runs from {string} to {string}', async ({ request }, title, startDate, dueDate) => {
+  await expect.poll(async () => (await apiTasks(request)).find((t) => t.title === title)).toMatchObject({ startDate, dueDate });
+});
+
+Then('I see the status error {string}', async ({ page }, message) => {
+  await expect(page.locator('#status-error')).toHaveText(message);
+});
+
+Then('I see the message {string}', async ({ page }, message) => {
+  await expect(page.locator('#app-error')).toHaveText(message);
+});
+
+const apiBody = (title, startDate, dueDate, dependsOn = '') => ({ title, startDate, dueDate, storyPoints: 3, dependsOn });
+
+async function createThroughApi(ctx, request, body) {
+  await send(ctx, request, 'POST', '/api/tasks', { data: body });
+  if (ctx.body && ctx.body.id) ctx.ids[body.title] = ctx.body.id;
+}
+
+Given('a task {string} created through the API from {string} to {string}', async ({ request, ctx }, title, startDate, dueDate) => {
+  ctx.created[title] = apiBody(title, startDate, dueDate);
+  await createThroughApi(ctx, request, ctx.created[title]);
+});
+
+Given('a task {string} created through the API that depends on {string}', async ({ request, ctx }, title, other) => {
+  await createThroughApi(ctx, request, apiBody(title, '2026-12-20', '2026-12-21', ctx.ids[other]));
+  expect(ctx.response.status()).toBe(201);
+});
+
+When('I create through the API a task from {string} to {string} that depends on {string}', async ({ request, ctx }, startDate, dueDate, other) => {
+  await createThroughApi(ctx, request, apiBody('Follow-up', startDate, dueDate, ctx.ids[other]));
+});
+
+When('I create through the API a task that depends on an unknown task', async ({ request, ctx }) => {
+  await createThroughApi(ctx, request, apiBody('Follow-up', '2026-12-10', '', '00000000-0000-4000-8000-000000000000'));
+});
+
+When('I make {string} depend on {string} through the API', async ({ request, ctx }, title, other) => {
+  await send(ctx, request, 'PUT', `/api/tasks/${ctx.ids[title]}`, { data: { ...ctx.created[title], dependsOn: ctx.ids[other] } });
+});
+
+Then('the returned task runs from {string} to {string}', async ({ ctx }, startDate, dueDate) => {
+  expect(ctx.body).toMatchObject({ startDate, dueDate });
+});
+
+Then('the response has the error {string} for {string}', async ({ ctx }, message, field) => {
+  expect(ctx.body.errors[field]).toBe(message);
 });

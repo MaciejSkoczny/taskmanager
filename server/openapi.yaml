@@ -84,6 +84,7 @@ paths:
     post:
       operationId: moveTask
       summary: Move a task to a status and a position on the Kanban board
+      description: Answers 400 when the task depends on a task that is not Done and the new status is not To Do.
       requestBody:
         required: true
         content:
@@ -134,11 +135,17 @@ components:
         storyPoints:
           type: integer
           enum: [1, 2, 3, 5, 8, 13, 21]
+        dependsOn:
+          type: string
+          description: >
+            Id of the task this one depends on, or an empty string for none. A start date earlier than the day
+            after that task ends is moved forward (the due date by as many days), and the status cannot leave
+            To Do until that task is Done. Later changes to that task push dependent tasks forward.
     Task:
       allOf:
         - $ref: '#/components/schemas/TaskInput'
         - type: object
-          required: [id, dueDate, description, status]
+          required: [id, dueDate, description, status, dependsOn]
           properties:
             id: { type: string, format: uuid, readOnly: true }
             boardOrder:
