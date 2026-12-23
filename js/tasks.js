@@ -107,6 +107,18 @@
     });
   }
 
+  // Changes only the dates (see Calendar.reschedule). Reads the task again first, so a change made
+  // elsewhere is not overwritten. Resolves with false when nothing changes or the task is gone.
+  function reschedule(id, mode, days) {
+    return refresh().then(function () {
+      var task = get(id);
+      if (!task) return false;
+      var dates = window.Calendar.reschedule(task, mode, days);
+      if (dates.startDate === task.startDate && dates.dueDate === (task.dueDate || '')) return false;
+      return update(id, Object.assign({}, task, dates));
+    });
+  }
+
   function list() {
     return cache.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) {
@@ -167,6 +179,7 @@
     refresh: refresh,
     create: create,
     update: update,
+    reschedule: reschedule,
     list: list,
     column: column,
     move: move,
