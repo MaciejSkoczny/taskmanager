@@ -10,13 +10,13 @@ export function createApp() {
   app.disable('x-powered-by');
 
   // Static site: only these files, never server/, specs/ or node_modules/.
-  app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(root, 'index.html')));
-  app.get('/docs/api.html', (req, res) => res.sendFile(path.join(root, 'docs', 'api.html')));
+  app.get(['/', '/index.html'], (req, res) => res.sendFile('index.html', { root }));
+  app.get('/docs/api.html', (req, res) => res.sendFile('docs/api.html', { root }));
   app.use('/css', express.static(path.join(root, 'css')));
   app.use('/js', express.static(path.join(root, 'js')));
 
   app.get('/api/openapi.yaml', (req, res) => {
-    res.type('application/yaml').sendFile(path.join(root, 'server', 'openapi.yaml'));
+    res.type('application/yaml').sendFile('server/openapi.yaml', { root });
   });
   app.use('/api', express.json({ limit: '100kb' }), routes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

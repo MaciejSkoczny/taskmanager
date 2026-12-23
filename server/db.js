@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   board_order  integer,
   created_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
   CHECK (due_date IS NULL OR due_date >= start_date)
-)`;
+);
+-- Added later, so existing tables are upgraded too.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS depends_on uuid REFERENCES tasks(id) ON DELETE SET NULL`;
 
 let pool = null;
 let schemaReady = null;
@@ -33,7 +35,7 @@ function getPool() {
 
 // Errors that did not come from PostgreSQL itself (refused connection, timeout, ...) mean "database unavailable".
 function wrap(err) {
-  if (err && err.severity) return err;
+  if (err && (err.severity || err.status)) return err;
   const unavailable = new Error('Database unavailable');
   unavailable.status = 503;
   return unavailable;
@@ -86,7 +88,7 @@ export async function closePool() {
   schemaReady = null;
 }
 
-const COLUMNS = `id, title, start_date, due_date, description, status, story_points, board_order`;
+const COLUMNS = `id, title, start_date, due_date, description, status, story_points, board_order, depends_on`;
 export { COLUMNS };
 
 export function toTask(row) {
@@ -98,6 +100,7 @@ export function toTask(row) {
     description: row.description,
     status: row.status,
     storyPoints: row.story_points,
+    dependsOn: row.depends_on || '',
   };
   if (row.board_order != null) task.boardOrder = row.board_order;
   return task;

@@ -25,6 +25,7 @@ export function clean(input) {
     description: text(body.description),
     status: String(body.status == null ? DEFAULT_STATUS : body.status),
     storyPoints: text(body.storyPoints),
+    dependsOn: text(body.dependsOn).toLowerCase(),
   };
 }
 

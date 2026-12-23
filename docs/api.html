@@ -68,6 +68,7 @@
     <li><a href="#overview">Overview</a></li>
     <li><a href="#endpoints">Endpoints</a></li>
     <li><a href="#task">The Task object</a></li>
+    <li><a href="#dependencies">Dependencies</a></li>
     <li><a href="#list">List tasks</a></li>
     <li><a href="#create">Create a task</a></li>
     <li><a href="#get">Get a task</a></li>
@@ -119,6 +120,7 @@
   "description": "",
   "status": "To Do",
   "storyPoints": 5,
+  "dependsOn": "",
   "boardOrder": 0
 }</code></pre>
 <table>
@@ -131,6 +133,7 @@
     <tr><td><code>description</code></td><td>string</td><td>no</td><td>Trimmed, at most 500 characters (always present in responses)</td></tr>
     <tr><td><code>status</code></td><td>string</td><td>no</td><td><code>"To Do"</code> (default), <code>"In Progress"</code> or <code>"Done"</code></td></tr>
     <tr><td><code>storyPoints</code></td><td>integer</td><td>yes</td><td>One of 1, 2, 3, 5, 8, 13, 21</td></tr>
+    <tr><td><code>dependsOn</code></td><td>string</td><td>no</td><td>Id of the task this one depends on; <code>""</code> means none (always present in responses). See <a href="#dependencies">Dependencies</a></td></tr>
     <tr><td><code>boardOrder</code></td><td>integer</td><td>no, read-only</td><td>Position in its board column. Appears only after the task has been placed with <code>/move</code></td></tr>
   </tbody>
 </table>
@@ -140,6 +143,18 @@
   <li><code>PUT</code> replaces all editable fields, so send the whole task, not only what changed. Omitting <code>status</code> resets it to <code>"To Do"</code>.</li>
   <li>Tasks are listed by <code>startDate</code> ascending, ties by creation order.</li>
 </ul>
+</section>
+
+<section id="dependencies">
+<h2>Dependencies</h2>
+<p>A task with <code>dependsOn</code> set to task A:</p>
+<ul>
+  <li>starts no earlier than the day after A ends (A's <code>dueDate</code>, else its <code>startDate</code>). An earlier <code>startDate</code> is moved forward on create and update, and <code>dueDate</code> moves by as many days, so check the returned dates.</li>
+  <li>is pushed forward the same way, down the whole chain, when A is updated to end later. It is never moved earlier.</li>
+  <li>cannot be changed to <code>In Progress</code> or <code>Done</code> (on create, update or move) until A is <code>Done</code>.</li>
+  <li>cannot form a cycle.</li>
+</ul>
+<p>Deleting A sets <code>dependsOn</code> to <code>""</code> and leaves the dates and status.</p>
 </section>
 
 <section id="list">
@@ -156,7 +171,7 @@
   -H 'Content-Type: application/json' \
   -d '{"title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","storyPoints":5}'</code></pre>
 <p><strong>201 Created</strong> with a <code>Location: /api/tasks/{id}</code> header and the new task:</p>
-<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"To Do","storyPoints":5}</code></pre>
+<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"To Do","storyPoints":5,"dependsOn":""}</code></pre>
 <p><strong>400</strong> if validation fails (see <a href="#errors">Errors</a>).</p>
 </section>
 
@@ -199,7 +214,7 @@
   -H 'Content-Type: application/json' \
   -d '{"status":"In Progress","index":0}'</code></pre>
 <p><strong>200</strong> returns the moved task, now with <code>boardOrder</code>:</p>
-<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"In Progress","storyPoints":5,"boardOrder":0}</code></pre>
+<pre><code>{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"In Progress","storyPoints":5,"dependsOn":"","boardOrder":0}</code></pre>
 <p><strong>400</strong> if <code>status</code> or <code>index</code> is invalid, <strong>404</strong> if the task does not exist.</p>
 </section>
 
@@ -223,9 +238,10 @@
     <tr><td><code>title</code></td><td>Title is required; Title must be at most 100 characters</td></tr>
     <tr><td><code>startDate</code></td><td>Start date is required; Start date must be a valid date</td></tr>
     <tr><td><code>dueDate</code></td><td>Due date must be a valid date; Due date must not be before the start date</td></tr>
-    <tr><td><code>status</code></td><td>Status is not valid</td></tr>
+    <tr><td><code>status</code></td><td>Status is not valid; Cannot start before &lt;title&gt; is done</td></tr>
     <tr><td><code>storyPoints</code></td><td>Story points are required; Story points must be one of 1, 2, 3, 5, 8, 13, 21</td></tr>
     <tr><td><code>description</code></td><td>Description must be at most 500 characters</td></tr>
+    <tr><td><code>dependsOn</code></td><td>Dependency task not found; Dependency would create a cycle</td></tr>
     <tr><td><code>index</code> (move)</td><td>Index must be an integer</td></tr>
   </tbody>
 </table>

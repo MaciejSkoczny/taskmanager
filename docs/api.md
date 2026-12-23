@@ -33,6 +33,7 @@ The API is served by the same Node/Express server as the web site.
   "description": "",
   "status": "To Do",
   "storyPoints": 5,
+  "dependsOn": "",
   "boardOrder": 0
 }
 ```
@@ -46,6 +47,7 @@ The API is served by the same Node/Express server as the web site.
 | `description` | string | no | Trimmed, at most 500 characters (always present in responses) |
 | `status` | string | no | `"To Do"` (default), `"In Progress"` or `"Done"` |
 | `storyPoints` | integer | yes | One of 1, 2, 3, 5, 8, 13, 21 |
+| `dependsOn` | string | no | Id of the task this one depends on; `""` means none (always present in responses). See [Dependencies](#dependencies) |
 | `boardOrder` | integer | no, read-only | Position in its board column. Appears only after the task has been placed with `/move` |
 
 Notes:
@@ -54,6 +56,17 @@ Notes:
 - Strings are trimmed before validation.
 - `PUT` replaces all editable fields, so send the whole task, not only what changed. Omitting `status` resets it to `"To Do"`.
 - Tasks are listed by `startDate` ascending, ties by creation order.
+
+## Dependencies
+
+A task with `dependsOn` set to task A:
+
+- starts no earlier than the day after A ends (A's `dueDate`, else its `startDate`). An earlier `startDate` is moved forward on create and update, and `dueDate` moves by as many days, so check the returned dates.
+- is pushed forward the same way, down the whole chain, when A is updated to end later. It is never moved earlier.
+- cannot be changed to `In Progress` or `Done` (on create, update or move) until A is `Done`.
+- cannot form a cycle.
+
+Deleting A sets `dependsOn` to `""` and leaves the dates and status.
 
 ## List tasks
 
@@ -78,7 +91,7 @@ curl -i -X POST http://localhost:3000/api/tasks \
 **201 Created** with a `Location: /api/tasks/{id}` header and the new task:
 
 ```json
-{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"To Do","storyPoints":5}
+{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"To Do","storyPoints":5,"dependsOn":""}
 ```
 
 **400** if validation fails (see [Errors](#errors)).
@@ -138,7 +151,7 @@ curl -X POST http://localhost:3000/api/tasks/4560152f-85a7-4029-9bab-f4ae6ecaf9e
 **200** returns the moved task, now with `boardOrder`:
 
 ```json
-{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"In Progress","storyPoints":5,"boardOrder":0}
+{"id":"4560152f-85a7-4029-9bab-f4ae6ecaf9e8","title":"Write spec","startDate":"2026-12-14","dueDate":"2026-12-16","description":"","status":"In Progress","storyPoints":5,"dependsOn":"","boardOrder":0}
 ```
 
 **400** if `status` or `index` is invalid, **404** if the task does not exist.
@@ -162,9 +175,10 @@ Validation messages:
 | `title` | `Title is required`; `Title must be at most 100 characters` |
 | `startDate` | `Start date is required`; `Start date must be a valid date` |
 | `dueDate` | `Due date must be a valid date`; `Due date must not be before the start date` |
-| `status` | `Status is not valid` |
+| `status` | `Status is not valid`; `Cannot start before <title> is done` |
 | `storyPoints` | `Story points are required`; `Story points must be one of 1, 2, 3, 5, 8, 13, 21` |
 | `description` | `Description must be at most 500 characters` |
+| `dependsOn` | `Dependency task not found`; `Dependency would create a cycle` |
 | `index` (move) | `Index must be an integer` |
 
 ## Running the API

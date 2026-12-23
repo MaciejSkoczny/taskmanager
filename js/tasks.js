@@ -22,7 +22,8 @@
       dueDate: String(input.dueDate == null ? '' : input.dueDate).trim(),
       description: String(input.description == null ? '' : input.description).trim(),
       status: String(input.status == null ? DEFAULT_STATUS : input.status),
-      storyPoints: String(input.storyPoints == null ? '' : input.storyPoints).trim()
+      storyPoints: String(input.storyPoints == null ? '' : input.storyPoints).trim(),
+      dependsOn: String(input.dependsOn == null ? '' : input.dependsOn)
     };
   }
 
@@ -83,7 +84,8 @@
     var v = clean(input);
     return {
       title: v.title, startDate: v.startDate, dueDate: v.dueDate,
-      description: v.description, status: v.status, storyPoints: v.storyPoints
+      description: v.description, status: v.status, storyPoints: v.storyPoints,
+      dependsOn: v.dependsOn
     };
   }
 
@@ -146,6 +148,39 @@
     return cache.filter(function (t) { return t.id === id; })[0];
   }
 
+  function addDays(date, days) {
+    var d = new Date(date + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  // The day after the dependency ends (its due date, else its start date); '' without one.
+  function earliestStart(dependsOn) {
+    var task = get(dependsOn);
+    return task ? addDays(task.dueDate || task.startDate, 1) : '';
+  }
+
+  // Dates moved forward to the earliest start, keeping the length; null when they are fine as they are.
+  // The server applies the same rule (server/tasks-repo.js).
+  function shiftedDates(startDate, dueDate, dependsOn) {
+    var earliest = earliestStart(dependsOn);
+    if (!earliest || !isRealDate(startDate) || startDate >= earliest) return null;
+    var days = (Date.parse(earliest) - Date.parse(startDate)) / 86400000;
+    return { startDate: earliest, dueDate: isRealDate(dueDate) ? addDays(dueDate, days) : dueDate };
+  }
+
+  // Tasks that task `id` may depend on: not itself, nor anything that already depends on it.
+  function candidates(id) {
+    return list().filter(function (task) {
+      var seen = {};
+      for (var t = task; t && !seen[t.id]; t = get(t.dependsOn)) {
+        if (t.id === id) return false;
+        seen[t.id] = true;
+      }
+      return true;
+    });
+  }
+
   // Resolves with true when the task was deleted (false when it was already gone).
   function remove(id) {
     return request('DELETE', '/api/tasks/' + encodeURIComponent(id))
@@ -171,6 +206,9 @@
     column: column,
     move: move,
     get: get,
+    earliestStart: earliestStart,
+    shiftedDates: shiftedDates,
+    candidates: candidates,
     remove: remove
   };
 })();
